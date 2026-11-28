@@ -71,18 +71,19 @@ def test_the_kl_is_zero_between_equal_distributions_and_positive_otherwise():
     assert (distribution.kl(DISTRIBUTION_CLASS.from_logits(shifted)) > 0).all()
 
 
-def small_module(**model_config):
+def small_module(maximum_enemy_alliances: int | None = None, **model_config):
     from beyond_all_reason_environment.controllers import Agent, AttackNearest
     from beyond_all_reason_environment.game import GameConfiguration
     from beyond_all_reason_environment.reinforcement_learning_environment import ReinforcementLearningEnvironment
     from beyond_all_reason_environment.reinforcement_learning_environment_configuration import (
+        ObservationConfiguration,
         ReinforcementLearningEnvironmentConfiguration,
     )
     from beyond_all_reason_environment.scenarios import combined_arms_arena
 
     controllers = [Agent(), *[AttackNearest()] * (len(combined_arms_arena.teams) - 1)]
     configuration = ReinforcementLearningEnvironmentConfiguration(
-        game=GameConfiguration(combined_arms_arena, controllers)
+        game=GameConfiguration(combined_arms_arena, controllers), observation=ObservationConfiguration(version=3, maximum_enemy_alliances=maximum_enemy_alliances),
     )
     environment = ReinforcementLearningEnvironment(configuration)
     torch.manual_seed(0)
@@ -108,20 +109,23 @@ def batch_of(space, size: int) -> dict:
     return {key: torch.from_numpy(np.stack([sample[key] for sample in samples])) for key in space.spaces}
 
 
-def test_the_units_ask_each_category_with_queries_made_from_their_own_token():
+def test_the_units_ask_each_list_with_queries_made_from_their_own_token():
     module, space = small_module(number_queries_per_category=3)
-    # No learned query left in the actor; the centralized critic, which observes from no unit, keeps its own.
-    actor_queries = [name for name, _ in module.named_parameters() if "learned_query" in name]
-    assert actor_queries and all(name.startswith("centralized_critic.") for name in actor_queries)
+    # No learned query in the actor; the centralized critic, which observes from no unit, keeps its own.
+    learned = [name for name, _ in module.named_parameters() if "learned_queries" in name]
+    assert learned and all(name.startswith("centralized_critic.") for name in learned)
 
     batch = batch_of(space, 4)
     with torch.no_grad():
         outputs = module.forward_inference({Columns.OBS: batch})[Columns.ACTION_DIST_INPUTS]
-        # The same entities seen by another unit: the category tokens change through the queries alone.
+        # The same entities seen by another unit: the list tokens change through the queries alone.
         self_token = module.actor_entity_encoder(
-            batch["self_chassis"], batch["self_state"], batch["self_weapons"], batch["self_weapon_mask"]
+            batch["actor_self_chassis"],
+            batch["actor_self_state"],
+            batch["actor_self_weapons"],
+            batch["actor_self_weapon_mask"],
         )
-        queries = module.actor_category_query_enemy_units(self_token).reshape(4, 3, 16)
+        queries = module.actor_query_enemy_units(self_token).reshape(4, 3, 16)
     assert outputs.shape == (4, 9)
     assert not torch.allclose(queries[0], queries[1])
 
@@ -133,3 +137,57 @@ def test_the_policy_with_several_queries_per_category_exports(tmp_path):
     module, _ = small_module(number_queries_per_category=2)
     export_policy(module, tmp_path)
     assert (tmp_path / "policy.onnx").is_file()
+
+
+def outputs_and_values(module, batch):
+    with torch.no_grad():
+        outputs = module.forward_inference({Columns.OBS: batch})[Columns.ACTION_DIST_INPUTS]
+        values = module.compute_values({Columns.OBS: batch})
+    return outputs, values
+
+
+def empty_the_slot(batch: dict, slot: int) -> None:
+    """No alliance in the enemy alliance slot ``slot``, for the actor and the critic: masks and counts at zero."""
+    for key, value in batch.items():
+        if f"enemy_alliance_{slot}_" in key and (key.endswith("_mask") or key.endswith("_counts")):
+            value.zero_()
+
+
+def test_the_empty_enemy_alliance_slots_change_nothing():
+    one_slot, space_one = small_module()
+    three_slots, space_three = small_module(maximum_enemy_alliances=3)
+    three_slots.load_state_dict(one_slot.state_dict())  # no weight per slot: the same network
+    batch = batch_of(space_three, 4)
+    for slot in (2, 3):
+        empty_the_slot(batch, slot)
+    outputs, values = outputs_and_values(three_slots, batch)
+    expected_outputs, expected_values = outputs_and_values(one_slot, {key: batch[key] for key in space_one.spaces})
+    assert torch.allclose(outputs, expected_outputs, atol=1e-5)
+    assert torch.allclose(values, expected_values, atol=1e-5)
+
+
+def test_the_enemy_alliances_are_interchangeable():
+    module, space = small_module(maximum_enemy_alliances=2)
+    batch = batch_of(space, 4)
+    swapped = {}
+    for key, value in batch.items():
+        swapped[key.replace("enemy_alliance_1_", "enemy_alliance_#_").replace("enemy_alliance_2_", "enemy_alliance_1_").replace("enemy_alliance_#_", "enemy_alliance_2_")] = value
+    outputs, values = outputs_and_values(module, batch)
+    swapped_outputs, swapped_values = outputs_and_values(module, swapped)
+    assert torch.allclose(outputs, swapped_outputs, atol=1e-5)
+    assert torch.allclose(values, swapped_values, atol=1e-5)
+    # But the alliances themselves matter: another enemy alliance changes the outputs.
+    empty_the_slot(swapped, 2)
+    assert not torch.allclose(outputs, outputs_and_values(module, swapped)[0], atol=1e-5)
+
+
+def test_the_counts_reach_the_action_and_the_value():
+    module, space = small_module()
+    batch = batch_of(space, 4)
+    outputs, values = outputs_and_values(module, batch)
+    for key in batch:
+        if key.endswith("enemy_alliance_1_counts"):
+            batch[key] = batch[key] + 2.0  # about 7 times more enemies: log(1 + n) + 2
+    larger_outputs, larger_values = outputs_and_values(module, batch)
+    assert not torch.allclose(outputs, larger_outputs, atol=1e-5)
+    assert not torch.allclose(values, larger_values, atol=1e-5)

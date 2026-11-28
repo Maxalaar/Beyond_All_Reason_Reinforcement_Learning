@@ -35,13 +35,15 @@ def test_an_entity_without_weapon_is_encoded_as_with_no_weapon_slot():
 
 
 def test_a_category_without_entity_gives_a_zero_token_and_leaves_the_other_rows_unchanged():
-    aggregation = CategoryAggregation(d_level1=8, d_level2=8, number_category_attention_heads=2).eval()
+    aggregation = CategoryAggregation(
+        d_level1=8, d_level2=8, number_category_attention_heads=2, number_learned_queries=1
+    ).eval()
     tokens = torch.randn(2, 3, 8)
     with torch.no_grad():
         together = aggregation(tokens, torch.tensor([[1.0, 0.0, 1.0], [0.0, 0.0, 0.0]]))
         alone = aggregation(tokens[:1], torch.tensor([[1.0, 0.0, 1.0]]))
 
-    assert torch.equal(together[1], torch.zeros(8))
+    assert torch.equal(together[1], torch.zeros(1, 8))
     assert torch.allclose(together[0], alone[0])
 
 
@@ -53,15 +55,15 @@ def test_the_masked_attentions_export_with_a_free_batch_size():
         dynamic_shapes=({0: batch}, {0: batch}, {0: batch}, {0: batch}),
     )
     torch.export.export(
-        CategoryAggregation(d_level1=8, d_level2=8, number_category_attention_heads=2).eval(),
+        CategoryAggregation(d_level1=8, d_level2=8, number_category_attention_heads=2, number_learned_queries=1).eval(),
         (torch.randn(4, 3, 8), torch.ones(4, 3)),
         dynamic_shapes=({0: batch}, {0: batch}),
     )
 
 
 def test_each_query_given_asks_the_category_its_own_question():
-    aggregation = CategoryAggregation(d_level1=8, d_level2=8, number_category_attention_heads=2, learned_query=False)
-    assert not hasattr(aggregation, "learned_query")
+    aggregation = CategoryAggregation(d_level1=8, d_level2=8, number_category_attention_heads=2)
+    assert not hasattr(aggregation, "learned_queries")
     tokens, mask = torch.randn(2, 3, 8), torch.tensor([[1.0, 1.0, 0.0], [0.0, 0.0, 0.0]])
     queries = torch.randn(2, 2, 8)
     with torch.no_grad():

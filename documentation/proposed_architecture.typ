@@ -1,5 +1,6 @@
-// The architecture proposed on 2026-11-28 (observation version 3), not implemented yet: the ally alliance and each
-// enemy alliance apart, one critic call per alliance, is_vital, the entity counts. architecture.typ is the current one.
+// The architecture since 2026-11-28 (observation version 3; decided that day, implemented the same day except the
+// critic called once per alliance, step 9 of todo.md): the ally alliance and each enemy alliance apart, is_vital, the
+// entity counts. architecture.typ: the one before.
 //
 // Compile:       typst compile documentation/proposed_architecture.typ
 // Live preview:  typst watch documentation/proposed_architecture.typ
@@ -11,7 +12,7 @@
 #let ally-colour = rgb("#2c6fbb")
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-= Proposed actor (one unit's decision)
+= Actor since 2026-11-28 (observation version 3)
 
 Changes from the current actor in *bold* on the boxes. #text(fill: ally-colour)[*Blue border*]: the *ally alliance*,
 the unit's own (without the unit itself). #text(fill: enemy-colour)[*Red border*]: an *enemy alliance $m$*, one of the
@@ -163,7 +164,7 @@ weighted mean: it gives the same result for 1 or 100 identical entities, hence t
 
 #pagebreak()
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-= Proposed centralized critic (training only)
+= Centralized critic since 2026-11-28 (training only)
 
 The same structure as the actor, without an observing unit: positions absolute, a maximum per list (an overflowing list keeps its vital units and draws the others at random; the counts are taken before the draw),
 learned queries, one learned CLS token in place of $t_"self"$. *Called once per alliance and per time step*, its value

@@ -1,5 +1,6 @@
 """Teams played by checkpoints, without the engine."""
 
+from dataclasses import replace
 import pytest
 
 pytest.importorskip("ray")
@@ -61,11 +62,11 @@ def environment_configuration(observation_configuration=None, controllers=None):
 
 
 def exported_checkpoint(directory: Path, observation_configuration: ObservationConfiguration):
-    """A checkpoint folder whose policy, a small BeyondAllReasonModule trained on ``observation_configuration``, is
-    exported as a training exports it. Returns the module."""
+    """A checkpoint folder whose policy, a small BeyondAllReasonModule trained on ``observation_configuration`` in
+    version 3 (the only one the module reads), is exported as a training exports it. Returns the module."""
     from maxalaar_reinforcement_learning.export.policy_export import export_policy
 
-    configuration = environment_configuration(observation_configuration)
+    configuration = environment_configuration(replace(observation_configuration, version=3))
     environment = ReinforcementLearningEnvironment(configuration)
     torch.manual_seed(0)
     module = BeyondAllReasonModule(
@@ -97,15 +98,13 @@ def test_a_checkpoint_plays_its_exported_policy_on_the_observation_it_was_traine
     module = exported_checkpoint(tmp_path, trained_on)
     checkpoint = Checkpoint(tmp_path, deterministic=True)
     assert checkpoint.observation is not None
-    assert (checkpoint.observation.maximum_weapons_per_unit, checkpoint.observation.version) == (1, 1)
+    assert (checkpoint.observation.maximum_weapons_per_unit, checkpoint.observation.version) == (1, 3)
 
-    # The environment now sees with 4 weapons by default; the checkpoint's team with the one it was trained on.
+    # The environment sees in version 1 with 4 weapons by default; the checkpoint's team with what it was trained on.
     environment = ReinforcementLearningEnvironment(environment_configuration(controllers=[Agent(), checkpoint]))
     space = environment.observation_space("team1_unit_0")
-    assert (environment.observation_space("team0_unit_0")["self_weapons"].shape[0], space["self_weapons"].shape[0]) == (
-        4,
-        1,
-    )
+    assert environment.observation_space("team0_unit_0")["self_weapons"].shape[0] == 4
+    assert space["actor_self_weapons"].shape[0] == 1
     players = CheckpointPlayers.of(environment)
     observations = {f"team1_unit_{index}": space.sample() for index in range(3)}
     for agent_observation in observations.values():
@@ -127,9 +126,9 @@ def test_a_checkpoint_without_exported_policy_says_how_to_export_it(tmp_path):
 
 def test_a_checkpoint_of_another_observation_is_refused(tmp_path):
     exported_checkpoint(tmp_path, ObservationConfiguration(maximum_weapons_per_unit=1))
-    checkpoint = Checkpoint(tmp_path, observation=ObservationConfiguration(maximum_weapons_per_unit=2))
+    checkpoint = Checkpoint(tmp_path, observation=ObservationConfiguration(maximum_weapons_per_unit=2, version=3))
     environment = ReinforcementLearningEnvironment(environment_configuration(controllers=[Agent(), checkpoint]))
-    with pytest.raises(ValueError, match="self_weapons"):
+    with pytest.raises(ValueError, match="actor_self_weapons"):
         load_policy(checkpoint, environment.observation_space("team1_unit_0"))
 
 

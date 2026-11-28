@@ -1,79 +1,48 @@
-"""Hierarchical attention RLModule for Beyond All Reason combat scenarios.
+"""Hierarchical attention RLModule for Beyond All Reason combat scenarios, on the observation version 3
+(documentation/proposed_architecture.pdf). Policies trained on versions 1 and 2 play from their exported ONNX.
 
-Architecture — three levels of attention (actor):
+Actor (one unit's decision):
 
-    Level 1  EntityEncoder (shared weights for all categories):
-        chassis ∥ state → MLP → entity_query                      (d_level1)
-        weapon[i]       → MLP → weapon_token   [per real slot]    (d_level1)
-        cross-attention: entity_query over weapon_tokens
-                                             → weapon_context      (d_level1)
-        Linear(entity_query ∥ weapon_context)→ entity_token        (d_level1)
+    Level 1  EntityEncoder (shared weights for every entity):
+        chassis ∥ state → MLP → entity_query; weapon[i] → MLP → weapon_token; cross-attention → weapon_context;
+        Linear(entity_query ∥ weapon_context) → entity_token (d_level1). The unit itself → t_self.
 
-    Level 2  CategoryAggregation (one per category — self skips this level):
-        K queries = MLP_category(t_self), the observing unit's own token: each unit asks the category what matters
-        to it (an anti-air unit can look for aircraft), where a learned query asked every unit the same question
-        (until 2026-11-08; those policies play from their exported ONNX)
-        K queries × cross-attention over entity_tokens             (K × d_level2)
-        → K category tokens  (zero when the category has no real entities)
+    Level 2  AllianceSummary, one token per alliance:
+        K queries per list made from t_self (4 MLPs: ally units, ally buildings, enemy units, enemy buildings, the
+        enemy ones shared by every enemy alliance); an attention over the units, one over the buildings;
+        MLP(unit tokens ∥ building tokens ∥ counts) → the alliance token (d_level3). One summary for the ally
+        alliance, one shared by every enemy alliance.
 
-    Level 3  GlobalAttention:
-        3 + 4·K tokens projected to d_level3:
-            0  t_self          ← entity_token of the observing unit (Level 1 direct)
-            K  t_ally_units    ← CategoryAggregation output
-            K  t_enemy_units   ← CategoryAggregation output
-            K  t_ally_buildings← CategoryAggregation output
-            K  t_enemy_buildings← CategoryAggregation output
-            1  t_context       ← MLP(context features)
-            1  t_terrain       ← CNN + Linear(terrain)
-        self-attention over all the tokens → attended token at position 0 (t_self)
-        → embedding (d_level3) → action heads
+    Level 3  [t_self | ally alliance | enemy alliance 1 .. M | context | terrain]: M + 4 tokens, each plus a learned
+        role embedding (self, ally alliance, enemy alliance, context, terrain), the empty enemy alliance slots
+        masked; self-attention; the token at position 0 → embedding (d_level3) → action heads.
 
     Action heads:
-        command  Linear(d_level3, n_commands) → logits, masked by command_mask → Categorical
-        target   Linear(d_level3, 4)          → (μ_x, μ_z, log_σ_x, log_σ_z) → Gaussian squashed into the
-                 target space (a point of the map): every draw is a real map point, see _BoundedTarget
+        command  logits, masked by command_mask → Categorical
+        target   (μ_x, μ_z, log_σ_x, log_σ_z) → Gaussian squashed into the target space (a point of the map): every
+                 draw is a real map point, see _BoundedTarget
 
-Centralized critic (CentralizedCritic, fully separate weights):
-    CTDE — uses the full game state (all allyteams visible via Spring.SetGlobalLos).
-    For each allyteam t = 0 (agents) to N-1 (opponents):
-        EntityEncoder (own weights, shared across categories)
-        CategoryAggregation[t] for units   → units_token[t]
-        CategoryAggregation[t] for buildings → buildings_token[t]
-    Level 3: 3*N + 2 tokens for N allyteams —
-        [at0_cls, …, at{N-1}_cls, at0_units, at0_bld, …, at{N-1}_units, at{N-1}_bld, context, terrain]
-    Self-attention → attend CLS positions → Linear → one scalar per allyteam.
-    compute_values returns the allyteam 0 (agents) scalar for all agents.
-    n_allyteams is inferred from the observation space at setup time.
+Centralized critic: CentralizedCritic (its own weights, from no unit; centralized_critic.py).
 
-Actor model configuration keys (all optional — defaults match a small 1v1 network):
-    d_level1                       int   entity token size         (default 64)
-    d_level2                       int   category token size       (default = d_level1)
-    d_level3                       int   global token size         (default = d_level1)
-    entity_projector_hidden_sizes  list  hidden layers of chassis+state MLP   ([64])
-    weapon_projector_hidden_sizes  list  hidden layers of weapon MLP           ([32])
-    number_entity_attention_heads  int   attention heads at Level 1            (1)
-    number_category_attention_heads int  attention heads at Level 2            (1)
-    number_queries_per_category    int   K, queries (and tokens) per category  (1)
-    category_query_hidden_sizes    list  hidden layers of the MLP t_self → queries ([d_level1])
-    number_global_attention_heads  int   attention heads at Level 3            (1)
-    number_global_attention_layers int   transformer layers at Level 3         (1)
-    global_feedforward_size        int   feedforward dim inside Level 3 layer  (128)
-    context_projector_hidden_sizes list  hidden layers of context MLP          ([])
-    terrain_cnn_channels           list  out-channels per conv layer           ([16, 32, 32])
-    action_hidden_sizes            list  hidden layers of action MLP head      ([64, 32])
-    activation_function_class      type  PyTorch activation class              (nn.ReLU)
-
-Centralized critic configuration keys (all prefixed with critic_):
-    critic_d                              int   critic embedding size           (default = d_level1)
-    critic_entity_projector_hidden_sizes  list                                  ([64])
-    critic_weapon_projector_hidden_sizes  list                                  ([32])
-    critic_number_entity_attention_heads  int                                   (1)
-    critic_number_category_attention_heads int                                  (1)
-    critic_number_global_attention_heads  int                                   (1)
-    critic_number_global_attention_layers int                                   (1)
-    critic_global_feedforward_size        int                                   (128)
-    critic_context_projector_hidden_sizes list                                  ([])
-    critic_terrain_cnn_channels           list                                  ([16, 32, 32])
+Actor model configuration keys (all optional — defaults match a small network):
+    d_level1                        int   entity token size                     (64)
+    d_level2                        int   list token size                       (= d_level1)
+    d_level3                        int   alliance and global token size        (= d_level1)
+    entity_projector_hidden_sizes   list  hidden layers of chassis+state MLP    ([64])
+    weapon_projector_hidden_sizes   list  hidden layers of weapon MLP           ([32])
+    number_entity_attention_heads   int   attention heads at Level 1            (1)
+    number_category_attention_heads int   attention heads over a list           (1)
+    number_queries_per_category     int   K, queries per list                   (1)
+    category_query_hidden_sizes     list  hidden layers of the MLP t_self → queries ([d_level1])
+    alliance_summary_hidden_sizes   list  hidden layers of the summary MLP      ([d_level3])
+    number_global_attention_heads   int   attention heads at Level 3            (1)
+    number_global_attention_layers  int   transformer layers at Level 3         (1)
+    global_feedforward_size         int   feedforward dim inside Level 3 layer  (128)
+    context_projector_hidden_sizes  list  hidden layers of context MLP          ([])
+    terrain_cnn_channels            list  out-channels per conv layer           ([16, 32, 32])
+    action_hidden_sizes             list  hidden layers of action MLP head      ([64, 32])
+    activation_function_class       type  PyTorch activation class              (nn.ReLU)
+The critic's: centralized_critic.py.
 """
 
 import math
@@ -98,46 +67,20 @@ from ray.rllib.core.rl_module.torch import TorchRLModule
 from ray.rllib.models.torch.torch_distributions import TorchDistribution
 from ray.rllib.utils.annotations import override
 
-from beyond_all_reason_reinforcement_learning.architecture.category_aggregation import CategoryAggregation
+from beyond_all_reason_reinforcement_learning.architecture.alliance_summary import (
+    AllianceSummary,
+    empty_slots,
+    enemy_alliance_slots,
+    encode_alliance_lists,
+)
 from beyond_all_reason_reinforcement_learning.architecture.centralized_critic import CentralizedCritic
 from beyond_all_reason_reinforcement_learning.architecture.entity_encoder import EntityEncoder
 from beyond_all_reason_reinforcement_learning.architecture.terrain_encoder import TerrainEncoder
 
-# Observation space key tuples for the four group categories.
-# (chassis_key, state_key, weapons_key, weapon_mask_key, entity_mask_key)
-_CATEGORY_KEYS: dict[str, tuple[str, str, str, str, str]] = {
-    "ally_units": (
-        "ally_units_chassis",
-        "ally_units_state",
-        "ally_units_weapons",
-        "ally_units_weapon_mask",
-        "ally_unit_mask",
-    ),
-    "enemy_units": (
-        "enemy_units_chassis",
-        "enemy_units_state",
-        "enemy_units_weapons",
-        "enemy_units_weapon_mask",
-        "enemy_unit_mask",
-    ),
-    "ally_buildings": (
-        "ally_buildings_chassis",
-        "ally_buildings_state",
-        "ally_buildings_weapons",
-        "ally_buildings_weapon_mask",
-        "ally_building_mask",
-    ),
-    "enemy_buildings": (
-        "enemy_buildings_chassis",
-        "enemy_buildings_state",
-        "enemy_buildings_weapons",
-        "enemy_buildings_weapon_mask",
-        "enemy_building_mask",
-    ),
-}
-
-# Insertion order fixes the order of the category tokens at Level 3 (positions 1 to 4·K).
-_CATEGORY_ORDER = ("ally_units", "enemy_units", "ally_buildings", "enemy_buildings")
+# Level 3 roles of the actor's tokens.
+SELF, ALLY_ALLIANCE, ENEMY_ALLIANCE, CONTEXT, TERRAIN = range(5)
+# The query MLPs made from t_self: one per list kind; the enemy ones serve every enemy alliance.
+QUERY_LISTS = ("ally_units", "ally_buildings", "enemy_units", "enemy_buildings")
 
 
 # Draws of the target's Gaussian that estimate the entropy of its squashed distribution, for each sample.
@@ -227,80 +170,42 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
     def setup(self) -> None:
         config = self.model_config
         activation_class = config.get("activation_function_class", nn.ReLU)
+        spaces = self.observation_space.spaces
+        if "actor_self_chassis" not in spaces:
+            raise ValueError(
+                "BeyondAllReasonModule reads the observation version 3 (ObservationConfiguration(version=3)); the "
+                "policies of versions 1 and 2 play from their exported ONNX"
+            )
 
         # ── Token sizes ───────────────────────────────────────────────────────────
         d_level1: int = config.get("d_level1", 64)
         d_level2: int = config.get("d_level2", d_level1)
         d_level3: int = config.get("d_level3", d_level1)
-        self._d_level1 = d_level1
-        self._d_level2 = d_level2
-        self._d_level3 = d_level3
-
-        # ── Dimensions from the observation space ─────────────────────────────────
-        spaces = self.observation_space.spaces
-        n_chassis: int = spaces["self_chassis"].shape[0]
-        n_state: int = spaces["self_state"].shape[0]
-        n_weapon: int = spaces["self_weapons"].shape[1]  # (W, n_weapon) → shape[1]
-        n_context: int = spaces["context"].shape[0]
-        terrain_height: int = spaces["terrain"].shape[0]
-        terrain_width: int = spaces["terrain"].shape[1]
+        self._d_level1, self._d_level2, self._d_level3 = d_level1, d_level2, d_level3
+        self._queries_per_category: int = config.get("number_queries_per_category", 1)
+        self._number_of_enemy_alliances = enemy_alliance_slots(spaces, "actor")
 
         # ── Action space ──────────────────────────────────────────────────────────
         self._n_commands: int = self.action_space["command"].n
-        action_dist_cls = self.get_inference_action_dist_cls()
-        action_output_dim: int = action_dist_cls.required_input_dim(self.action_space)
+        action_output_dim: int = self.get_inference_action_dist_cls().required_input_dim(self.action_space)
 
-        # ── Shared kwargs for sub-module constructors ──────────────────────────────
-        n_global_heads: int = config.get("number_global_attention_heads", 1)
-        assert d_level3 % n_global_heads == 0, (
-            f"d_level3 ({d_level3}) must be divisible by number_global_attention_heads ({n_global_heads})"
-        )
-
-        entity_encoder_kwargs = dict(
-            n_chassis=n_chassis,
-            n_state=n_state,
-            n_weapon=n_weapon,
+        # ── Level 1 ───────────────────────────────────────────────────────────────
+        self.actor_entity_encoder = EntityEncoder(
+            n_chassis=spaces["actor_self_chassis"].shape[0],
+            n_state=spaces["actor_self_state"].shape[0],
+            n_weapon=spaces["actor_self_weapons"].shape[1],
             d_level1=d_level1,
             entity_projector_hidden_sizes=config.get("entity_projector_hidden_sizes", [64]),
             weapon_projector_hidden_sizes=config.get("weapon_projector_hidden_sizes", [32]),
             number_entity_attention_heads=config.get("number_entity_attention_heads", 1),
             activation_function_class=activation_class,
         )
-        category_aggregation_kwargs = dict(
-            d_level1=d_level1,
-            d_level2=d_level2,
-            number_category_attention_heads=config.get("number_category_attention_heads", 1),
-        )
-        terrain_encoder_kwargs = dict(
-            terrain_height=terrain_height,
-            terrain_width=terrain_width,
-            d_level3=d_level3,
-            cnn_channels=config.get("terrain_cnn_channels", [16, 32, 32]),
-            activation_function_class=activation_class,
-        )
-        global_layer_kwargs = dict(
-            d_model=d_level3,
-            nhead=n_global_heads,
-            dim_feedforward=config.get("global_feedforward_size", 128),
-            dropout=0.0,
-            batch_first=True,
-        )
 
-        # ── Actor stack ───────────────────────────────────────────────────────────
-        # Level 1
-        self.actor_entity_encoder = EntityEncoder(**entity_encoder_kwargs)
-
-        # Level 2: per category, the queries made from the observing unit's token, and the attention they lead.
-        self._queries_per_category: int = config.get("number_queries_per_category", 1)
-        for category in _CATEGORY_ORDER:
+        # ── Level 2: the queries from t_self, one summary for the ally alliance, one for every enemy alliance ──
+        for name in QUERY_LISTS:
             setattr(
                 self,
-                f"actor_category_{category}",
-                CategoryAggregation(**category_aggregation_kwargs, learned_query=False),
-            )
-            setattr(
-                self,
-                f"actor_category_query_{category}",
+                f"actor_query_{name}",
                 create_dense_architecture(
                     input_dimension=d_level1,
                     configuration_hidden_layers=config.get("category_query_hidden_sizes", [d_level1]),
@@ -308,23 +213,51 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
                     activation_function_class=activation_class,
                 ),
             )
+        summary = dict(
+            d_level1=d_level1,
+            d_level2=d_level2,
+            d_output=d_level3,
+            number_queries=self._queries_per_category,
+            number_category_attention_heads=config.get("number_category_attention_heads", 1),
+            hidden_sizes=config.get("alliance_summary_hidden_sizes", [d_level3]),
+            activation_function_class=activation_class,
+        )
+        self.actor_ally_alliance_summary = AllianceSummary(**summary)
+        self.actor_enemy_alliance_summary = AllianceSummary(**summary)
 
-        # Level 3 — projections into d_level3
+        # ── Level 3 ───────────────────────────────────────────────────────────────
         self.actor_self_projection = nn.Linear(d_level1, d_level3)
-        self.actor_category_projection = nn.Linear(d_level2, d_level3)
         self.actor_context_projector = create_dense_architecture(
-            input_dimension=n_context,
+            input_dimension=spaces["context"].shape[0],
             configuration_hidden_layers=config.get("context_projector_hidden_sizes", []),
             output_dimension=d_level3,
             activation_function_class=activation_class,
         )
-        self.actor_terrain_encoder = TerrainEncoder(**terrain_encoder_kwargs)
+        self.actor_terrain_encoder = TerrainEncoder(
+            terrain_height=spaces["terrain"].shape[0],
+            terrain_width=spaces["terrain"].shape[1],
+            d_level3=d_level3,
+            cnn_channels=config.get("terrain_cnn_channels", [16, 32, 32]),
+            activation_function_class=activation_class,
+        )
+        self.actor_role_embeddings = nn.Parameter(torch.randn(5, d_level3) * 0.02)
+        n_global_heads: int = config.get("number_global_attention_heads", 1)
+        assert d_level3 % n_global_heads == 0, (
+            f"d_level3 ({d_level3}) must be divisible by number_global_attention_heads ({n_global_heads})"
+        )
         self.actor_global_transformer = nn.TransformerEncoder(
-            nn.TransformerEncoderLayer(**global_layer_kwargs),
+            nn.TransformerEncoderLayer(
+                d_model=d_level3,
+                nhead=n_global_heads,
+                dim_feedforward=config.get("global_feedforward_size", 128),
+                dropout=0.0,
+                batch_first=True,
+            ),
             num_layers=config.get("number_global_attention_layers", 1),
+            enable_nested_tensor=False,  # the padding mask with nested tensors does not export
         )
 
-        # ── Actor action head ─────────────────────────────────────────────────────
+        # ── Action head ───────────────────────────────────────────────────────────
         self.action_head = create_dense_architecture(
             input_dimension=d_level3,
             configuration_hidden_layers=config.get("action_hidden_sizes", [64, 32]),
@@ -333,29 +266,7 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
         )
 
         # ── Centralized critic (fully separate weights) ────────────────────────────
-        # Infer n_allyteams by counting allyteamT_units_chassis keys in the observation space.
-        n_allyteams: int = sum(1 for k in spaces if k.startswith("allyteam") and k.endswith("_units_chassis"))
-        d_critic: int = config.get("critic_d", d_level1)
-        self.centralized_critic = CentralizedCritic(
-            n_allyteams=n_allyteams,
-            n_chassis=n_chassis,
-            n_state=n_state,
-            n_weapon=n_weapon,
-            n_context=n_context,
-            terrain_height=terrain_height,
-            terrain_width=terrain_width,
-            d_critic=d_critic,
-            entity_projector_hidden_sizes=config.get("critic_entity_projector_hidden_sizes", [64]),
-            weapon_projector_hidden_sizes=config.get("critic_weapon_projector_hidden_sizes", [32]),
-            number_entity_attention_heads=config.get("critic_number_entity_attention_heads", 1),
-            number_category_attention_heads=config.get("critic_number_category_attention_heads", 1),
-            number_global_attention_heads=config.get("critic_number_global_attention_heads", 1),
-            number_global_attention_layers=config.get("critic_number_global_attention_layers", 1),
-            global_feedforward_size=config.get("critic_global_feedforward_size", 128),
-            context_projector_hidden_sizes=config.get("critic_context_projector_hidden_sizes", []),
-            terrain_cnn_channels=config.get("critic_terrain_cnn_channels", [16, 32, 32]),
-            activation_function_class=activation_class,
-        )
+        self.centralized_critic = CentralizedCritic(self.observation_space, config, activation_class)
 
         self.to(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
         # Without Ray (a team played by a checkpoint, in scripts/play_games.py): is_env_runner_process would start it.
@@ -364,63 +275,48 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
 
     # ── Encoding ──────────────────────────────────────────────────────────────────
 
+    def _queries(self, name: str, self_token: torch.Tensor) -> torch.Tensor:
+        """The K queries of one list kind, made from the unit's own token: (B, K, d_level2)."""
+        return getattr(self, f"actor_query_{name}")(self_token).reshape(
+            self_token.shape[0], self._queries_per_category, self._d_level2
+        )
+
     def _encode(self, obs: dict[str, torch.Tensor]) -> torch.Tensor:
-        """Run actor three-level encoding and return the attended self-token (B, d_level3)."""
+        """The actor's three levels: the unit's own token after attention, (B, d_level3)."""
         device = next(self.parameters()).device
+        obs = {key: value.to(device).float() for key, value in obs.items()}
+        B: int = obs["actor_self_chassis"].shape[0]
 
-        def to(key: str) -> torch.Tensor:
-            return obs[key].to(device).float()
-
-        B: int = obs["self_chassis"].shape[0]
-
-        # ── Level 1: self entity (direct path to Level 3, skips Level 2) ─────────
+        # Level 1: the unit itself
         self_token = self.actor_entity_encoder(
-            to("self_chassis"),  # (B, n_chassis)
-            to("self_state"),  # (B, n_state)
-            to("self_weapons"),  # (B, W, n_weapon)
-            to("self_weapon_mask"),  # (B, W)
+            obs["actor_self_chassis"], obs["actor_self_state"], obs["actor_self_weapons"], obs["actor_self_weapon_mask"]
         )  # (B, d_level1)
 
-        # ── Level 1 → Level 2: group categories ──────────────────────────────────
-        category_tokens: dict[str, torch.Tensor] = {}
-        for category, (chassis_key, state_key, weapons_key, weapon_mask_key, entity_mask_key) in _CATEGORY_KEYS.items():
-            chassis = to(chassis_key)  # (B, N, n_chassis)
-            state = to(state_key)  # (B, N, n_state)
-            weapons = to(weapons_key)  # (B, N, W, n_weapon)
-            weapon_mask = to(weapon_mask_key)  # (B, N, W)
-            entity_mask = to(entity_mask_key)  # (B, N)
+        # Level 2: one token per alliance
+        ally = encode_alliance_lists(self.actor_entity_encoder, obs, "actor_ally_alliance", self._d_level1)
+        tokens = [
+            self.actor_self_projection(self_token),
+            self.actor_ally_alliance_summary(
+                *ally, self._queries("ally_units", self_token), self._queries("ally_buildings", self_token)
+            ),
+        ]
+        roles = [SELF, ALLY_ALLIANCE]
+        padding = [torch.zeros(B, dtype=torch.bool, device=device)] * 2
+        enemy_unit_queries = self._queries("enemy_units", self_token)
+        enemy_building_queries = self._queries("enemy_buildings", self_token)
+        for m in range(1, self._number_of_enemy_alliances + 1):
+            enemy = encode_alliance_lists(self.actor_entity_encoder, obs, f"actor_enemy_alliance_{m}", self._d_level1)
+            tokens.append(self.actor_enemy_alliance_summary(*enemy, enemy_unit_queries, enemy_building_queries))
+            roles.append(ENEMY_ALLIANCE)
+            padding.append(empty_slots(enemy[-1]))
+        tokens += [self.actor_context_projector(obs["context"]), self.actor_terrain_encoder(obs["terrain"])]
+        roles += [CONTEXT, TERRAIN]
+        padding += [torch.zeros(B, dtype=torch.bool, device=device)] * 2
 
-            N: int = chassis.shape[1]
-
-            # Reshape to a flat entity batch so EntityEncoder processes all rows uniformly.
-            # Explicit last-dimension sizes are required: reshape(0, -1) is ambiguous when N = 0.
-            entity_tokens = self.actor_entity_encoder(
-                chassis.reshape(B * N, chassis.shape[-1]),
-                state.reshape(B * N, state.shape[-1]),
-                weapons.reshape(B * N, weapons.shape[-2], weapons.shape[-1]),
-                weapon_mask.reshape(B * N, weapon_mask.shape[-1]),
-            ).reshape(B, N, self._d_level1)  # (B, N, d_level1)
-
-            queries = getattr(self, f"actor_category_query_{category}")(self_token).reshape(
-                B, self._queries_per_category, self._d_level2
-            )  # (B, K, d_level2)
-            aggregator: CategoryAggregation = getattr(self, f"actor_category_{category}")
-            category_tokens[category] = aggregator(entity_tokens, entity_mask, queries)  # (B, K, d_level2)
-
-        # ── Level 3: project to d_level3, self-attend, read self token ───────────
-        # t_self is placed at position 0 so it is read after attention.
-        tokens = torch.cat(
-            [self.actor_self_projection(self_token).unsqueeze(1)]
-            + [self.actor_category_projection(category_tokens[cat]) for cat in _CATEGORY_ORDER]
-            + [
-                self.actor_context_projector(to("context")).unsqueeze(1),
-                self.actor_terrain_encoder(to("terrain")).unsqueeze(1),
-            ],
-            dim=1,
-        )  # (B, 3 + 4·K, d_level3)
-
-        attended = self.actor_global_transformer(tokens)  # (B, 3 + 4·K, d_level3)
-        return attended[:, 0]  # (B, d_level3) — attended self token
+        # Level 3: t_self at position 0, read after attention
+        sequence = torch.stack(tokens, dim=1) + self.actor_role_embeddings[roles]  # (B, M + 4, d_level3)
+        attended = self.actor_global_transformer(sequence, src_key_padding_mask=torch.stack(padding, dim=1))
+        return attended[:, 0]
 
     # ── RLlib interface ───────────────────────────────────────────────────────────
 
@@ -446,5 +342,5 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
         batch: dict[str, Any],
         embeddings: Any | None = None,
     ) -> torch.Tensor:
-        # Centralized critic: (B, n_allyteams) → take allyteam 0 value for all agents.
-        return self.centralized_critic(batch[Columns.OBS])[:, 0]  # (B,)
+        # The value of the unit's alliance, seen from no unit: the same for every unit of an alliance.
+        return self.centralized_critic(batch[Columns.OBS])  # (B,)

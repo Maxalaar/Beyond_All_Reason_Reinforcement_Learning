@@ -1,6 +1,6 @@
-// The architecture of BeyondAllReasonModule (src/beyond_all_reason_reinforcement_learning/architecture/), as it is
-// since 2026-11-08 (rear-spawn self-play version_2 and after), with the sizes of
-// configurations/combined_arms_commander_rear_spawn_self_play_ppo.py.
+// The architecture of BeyondAllReasonModule from 2026-11-08 to 2026-11-28 (observation versions 1 and 2; rear-spawn
+// self-play version_2 and after), with the sizes of configurations/combined_arms_commander_rear_spawn_self_play_ppo.py.
+// Its policies play from their exported ONNX. Since 2026-11-28: proposed_architecture.typ (observation version 3).
 //
 // Compile:       typst compile documentation/architecture.typ
 // Live preview:  typst watch documentation/architecture.typ   (recompiles on every save; open the PDF beside it)
@@ -10,7 +10,7 @@
 #show: diagram-document
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-= Actor (one unit's decision)
+= Actor until 2026-11-28 (observation versions 1 and 2)
 
 Every unit uses the same policy and sees the game from itself. $B$ = batch, $N$ = entities of a category (padded,
 masked), $W$ = weapon slots, $K$ = queries per category (1 here), $d = 64$ at every level.\

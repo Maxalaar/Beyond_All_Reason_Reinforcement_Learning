@@ -110,3 +110,11 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   while beating AttackNearest as they do (74.5 %), at an entropy of -5.7 against -1.8. 1565 more iterations spawned on
   the whole half (combined_arms_commander_self_play_ppo version_1, from its weights) changed nothing. Suspect left: the
   queries from the unit's token; the test proposed is a rear-spawn training from scratch with the learned queries.
+- Observation version 3 and the alliance architecture (decided with the user, 2026-11-28; plan and state:
+  documentation/todo.md, drawings: documentation/proposed_architecture.pdf). Keys actor_* and critic_* (context,
+  command_mask, terrain shared), each enemy alliance in its own lists (maximum_enemy_alliances slots), is_vital, the
+  counts of every list taken before truncation, the critic seen from no unit (absolute positions, drawn lists). The
+  module reads version 3 only (one token per alliance, role embeddings, empty slots masked; the critic the same with
+  learned queries and a CLS): the configurations still in version 1 or 2 must move to version 3 to train. Checked by a
+  3-iteration training and its checkpoint playing from ONNX in the engine; not trained for real yet. Left: step 9
+  (one critic call per alliance), then freezing version 3 by a test.
