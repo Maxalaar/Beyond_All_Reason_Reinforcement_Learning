@@ -109,6 +109,10 @@ def load_policy(checkpoint: Checkpoint, observation_space) -> ExportedPolicy:
         {key: space.shape for key, space in spaces.spaces.items()}
         for spaces in (policy.observation_space, observation_space)
     )
+    # A policy trained with the critic's observation apart (critic_observation_once_per_alliance) has not its keys:
+    # the environment's, which it does not read, do not count.
+    if not any(key.startswith("critic_") for key in trained):
+        played = {key: shape for key, shape in played.items() if not key.startswith("critic_")}
     if trained != played:
         differences = sorted(key for key in trained.keys() | played.keys() if trained.get(key) != played.get(key))
         raise ValueError(f"{checkpoint.path} was trained on another observation; differences: {differences}")

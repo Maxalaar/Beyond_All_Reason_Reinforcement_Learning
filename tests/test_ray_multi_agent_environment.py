@@ -25,12 +25,15 @@ class ScriptedEnvironment:
         return {agent: None for agent in done}, {agent: 0.0 for agent in done}, terminations, truncations, {}
 
 
-def adapter(steps, players=None, environment_class=None, terminate_dead_agents=False) -> RayMultiAgentEnvironment:
+def adapter(
+    steps, players=None, environment_class=None, terminate_dead_agents=False, critic_apart=False
+) -> RayMultiAgentEnvironment:
     environment = RayMultiAgentEnvironment.__new__(RayMultiAgentEnvironment)
     environment._env = (environment_class or ScriptedEnvironment)(steps)
     environment._checkpoint_players = players or CheckpointPlayers({})
     environment._observations = {}
     environment._terminate_dead_agents = terminate_dead_agents
+    environment._critic_apart = critic_apart
     environment._time = 0
     environment._playing = set(environment._env.agents)
     environment._alliance = {"a": 0, "b": 1, "c": 0, "team1_unit_0": 1}
@@ -243,3 +246,59 @@ def test_the_teams_rllib_trains_together_need_one_observation():
 
     with pytest.raises(ValueError, match="same observation"):
         RayMultiAgentEnvironment(versus(Agent(observation=ObservationConfiguration(maximum_weapons_per_unit=1))))
+
+
+class ReportingWithCriticEnvironment(ReportingEnvironment):
+    """ReportingEnvironment whose observations hold the critic's keys (observation version 3): an alliance's counts are
+    zeros in a dead unit's observation."""
+
+    def _with_critic(self, observation: dict, alive: bool) -> dict:
+        counts = np.full(3, float(alive), np.float32)
+        return {**observation, "context": np.ones(2), "critic_ally_alliance_counts": counts, "critic_value": np.ones(1)}
+
+    def final_observations(self, agents):
+        return {agent: self._with_critic(observation, False) for agent, observation in super().final_observations(agents).items()}
+
+    def step(self, actions):
+        observations, *rest = super().step(actions)
+        return ({agent: self._with_critic(observation, True) for agent, observation in observations.items()}, *rest)
+
+
+def test_the_critics_observation_can_go_once_per_alliance_in_a_living_agents_infos():
+    environment = adapter(
+        [(["b", "c"], {"a": 0.25, "b": -0.25, "c": 0.25}, False)],  # a's unit dies
+        environment_class=ReportingWithCriticEnvironment,
+        terminate_dead_agents=True,
+        critic_apart=True,
+    )
+    observations, _, terminations, _, infos = environment.step({"a": 0, "b": 0, "c": 0})
+    assert terminations["a"] and set(observations) == {"a", "b", "c"}
+    # No agent's observation keeps the critic's keys; the actor's shared ones stay.
+    assert all("context" in o and not any(key.startswith("critic_") for key in o) for o in observations.values())
+    # The critic's observation once per alliance: c's for alliance 0 (a's unit is dead), b's for alliance 1.
+    assert "critic_observation" not in infos["a"]
+    assert set(infos["c"]["critic_observation"]) == {"context", "critic_ally_alliance_counts", "critic_value"}
+    assert "critic_observation" in infos["b"]
+
+
+def test_the_agents_observation_space_loses_the_critics_keys_when_they_go_apart():
+    from beyond_all_reason_environment.controllers import Agent
+    from beyond_all_reason_environment.game import GameConfiguration
+    from beyond_all_reason_environment.reinforcement_learning_environment_configuration import (
+        ObservationConfiguration,
+        ReinforcementLearningEnvironmentConfiguration,
+    )
+    from beyond_all_reason_environment.scenarios import one_versus_one
+
+    def configuration(version: int):
+        return ReinforcementLearningEnvironmentConfiguration(
+            game=GameConfiguration(one_versus_one, [Agent(), Agent()]), observation=ObservationConfiguration(version=version)
+        )
+
+    environment = RayMultiAgentEnvironment(
+        {"configuration": configuration(3), "critic_observation_once_per_alliance": True}
+    )
+    space = environment.observation_spaces["team0_unit_0"]
+    assert "actor_self_chassis" in space.spaces and not any(key.startswith("critic_") for key in space.spaces)
+    with pytest.raises(ValueError, match="version 3"):
+        RayMultiAgentEnvironment({"configuration": configuration(2), "critic_observation_once_per_alliance": True})

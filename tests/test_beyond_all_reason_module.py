@@ -191,3 +191,45 @@ def test_the_counts_reach_the_action_and_the_value():
     larger_outputs, larger_values = outputs_and_values(module, batch)
     assert not torch.allclose(outputs, larger_outputs, atol=1e-5)
     assert not torch.allclose(values, larger_values, atol=1e-5)
+
+
+def test_the_critic_can_have_its_observation_apart():
+    """As with critic_observation_once_per_alliance: the actor on the agents' observation without the critic's keys,
+    the critic on critic_observation_space; the same outputs as one module seeing everything."""
+    from beyond_all_reason_environment.controllers import Agent, AttackNearest
+    from beyond_all_reason_environment.game import GameConfiguration
+    from beyond_all_reason_environment.reinforcement_learning_environment_configuration import (
+        ObservationConfiguration,
+        ReinforcementLearningEnvironmentConfiguration,
+    )
+    from beyond_all_reason_environment.scenarios import combined_arms_arena
+    from gymnasium import spaces
+
+    from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import critic_observation_space
+
+    whole, space = small_module()
+    configuration = ReinforcementLearningEnvironmentConfiguration(
+        game=GameConfiguration(combined_arms_arena, [Agent(), *[AttackNearest()] * (len(combined_arms_arena.teams) - 1)]),
+        observation=ObservationConfiguration(version=3),
+    )
+    critic_space = critic_observation_space(configuration)
+    assert set(critic_space) == {key for key in space.spaces if key.startswith("critic_")} | {"context", "terrain"}
+    actor_space = spaces.Dict({key: box for key, box in space.spaces.items() if not key.startswith("critic_")})
+    apart = BeyondAllReasonModule(
+        observation_space=actor_space,
+        action_space=whole.action_space,
+        model_config={**whole.model_config, "critic_observation_space": critic_space},
+    ).cpu()
+    apart.load_state_dict(whole.state_dict())
+
+    batch = batch_of(space, 4)
+    actor_batch = {key: value for key, value in batch.items() if key in actor_space.spaces}
+    critic_batch = {key: value for key, value in batch.items() if key in critic_space.spaces}
+    with torch.no_grad():
+        assert torch.allclose(
+            apart.forward_inference({Columns.OBS: actor_batch})[Columns.ACTION_DIST_INPUTS],
+            whole.forward_inference({Columns.OBS: batch})[Columns.ACTION_DIST_INPUTS],
+        )
+        assert torch.allclose(
+            apart.compute_values({Columns.OBS: critic_batch}), whole.compute_values({Columns.OBS: batch})
+        )

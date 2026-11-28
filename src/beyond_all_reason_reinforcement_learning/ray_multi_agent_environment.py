@@ -18,9 +18,16 @@ An agent whose unit dies stops acting. By default it stays in the episode: RLlib
 up its rewards and completes that step at the end of the episode, so the whole team shares the victory or the defeat
 (this needs batch_mode "complete_episodes": a cut episode drops the hanging actions). With
 ``env_config["terminate_dead_agents"]`` (for a critic per alliance, whose advantage of the alliance already holds what
-follows a death), it is terminated at once, with the environment's observation of a dead unit and its alliance's reward and infos of that step.
+follows a death), it is terminated at once, with the environment's observation of a dead unit and its alliance's
+reward and infos of that step.
 ``__all__`` is set once no agent is left: in truncations when the time limit ended the episode, otherwise in
 terminations (one side defeated).
+
+With ``env_config["critic_observation_once_per_alliance"]`` (observation version 3), the agents' observations lose
+the critic's keys (critic_*), and the critic's observation (its keys, the context and the terrain) goes once per
+alliance and decision step in the infos of a living agent of that alliance (critic_observation), so that RLlib stores
+it once per alliance: for Maxalaar_Reinforcement_Learning's group_critic, the module given
+critic_observation_space(configuration) as its model_config["critic_observation_space"].
 
 The teams with a Checkpoint controller are played here: RLlib only sees the agents of the Agent() teams.
 """
@@ -34,6 +41,7 @@ from beyond_all_reason_environment.reinforcement_learning_environment_configurat
     ReinforcementLearningEnvironmentConfiguration,
 )
 from beyond_all_reason_environment.video_recording import next_video_path
+from gymnasium import spaces
 from ray.rllib import MultiAgentEnv
 
 from beyond_all_reason_reinforcement_learning.checkpoint_controller import CheckpointPlayers
@@ -71,6 +79,22 @@ def window_configuration(
     )
 
 
+# The keys of the critic's observation besides its own (critic_*): those the actor and the critic share.
+SHARED_KEYS = ("context", "terrain")
+
+
+def _is_critic_key(key: str) -> bool:
+    return key.startswith("critic_")
+
+
+def critic_observation_space(configuration: ReinforcementLearningEnvironmentConfiguration) -> spaces.Dict:
+    """The critic's observation when it comes apart, once per alliance (critic_observation_once_per_alliance): its
+    keys, the context and the terrain. For the module's model_config["critic_observation_space"]."""
+    environment = ReinforcementLearningEnvironment(configuration)
+    full = environment.observation_space(environment.possible_agents[0])
+    return spaces.Dict({key: box for key, box in full.spaces.items() if _is_critic_key(key) or key in SHARED_KEYS})
+
+
 class RayMultiAgentEnvironment(MultiAgentEnv):
     def __init__(self, env_config=None):
         super().__init__()
@@ -92,9 +116,17 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
         # Each team of agents sees with its own observation (Agent(observation=...)); those RLlib trains share one
         # policy, hence one observation.
         self.observation_spaces = {agent: self._env.observation_space(agent) for agent in self.possible_agents}
+        self._critic_apart = bool(env_config.get("critic_observation_once_per_alliance", False))
+        if self._critic_apart:
+            if not all(any(_is_critic_key(key) for key in space.spaces) for space in self.observation_spaces.values()):
+                raise ValueError("critic_observation_once_per_alliance needs the observation version 3")
+            self.observation_spaces = {
+                agent: spaces.Dict({key: box for key, box in space.spaces.items() if not _is_critic_key(key)})
+                for agent, space in self.observation_spaces.items()
+            }
         self.action_spaces = {agent: self._env.action_space(agent) for agent in self.possible_agents}
-        spaces = list(self.observation_spaces.values())
-        if any(space != spaces[0] for space in spaces):
+        team_spaces = list(self.observation_spaces.values())
+        if any(space != team_spaces[0] for space in team_spaces):
             raise ValueError(
                 "the teams of agents trained together share one policy: they need the same observation, give "
                 "Agent(observation=...) only to the teams a checkpoint plays"
@@ -116,7 +148,8 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
         self._time = 0
         observations = self._for_rllib(self._observations)
         self._playing = set(observations)
-        return observations, self._with_critic_keys(self._for_rllib(infos))
+        infos = self._with_critic_keys(self._for_rllib(infos))
+        return self._critic_once_per_alliance(observations, infos, set())
 
     def step(self, action_dict):
         actions = {**action_dict, **self._checkpoint_players.actions(self._observations)}
@@ -132,7 +165,36 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
             )
         truncations["__all__"] = over and any(truncations.values())
         terminations["__all__"] = over and not truncations["__all__"]
-        return observations, rewards, terminations, truncations, self._with_critic_keys(infos)
+        infos = self._with_critic_keys(infos)
+        # The agents ending now with their unit's death: their observation is no critic's.
+        dying = {agent for agent, ended in terminations.items() if ended and agent != "__all__"} if not over else set()
+        observations, infos = self._critic_once_per_alliance(observations, infos, dying)
+        return observations, rewards, terminations, truncations, infos
+
+    def _critic_once_per_alliance(self, observations: dict, infos: dict, dying: set) -> tuple[dict, dict]:
+        """With critic_observation_once_per_alliance: the critic's observation in the infos of one living agent per
+        alliance, out of every agent's observation."""
+        if not self._critic_apart:
+            return observations, infos
+        given = set()
+        for agent in sorted(observations):
+            alliance = self._alliance[agent]
+            observation = observations[agent]
+            # A living unit's: a dead unit's observation is zeros, its alliance's counts too.
+            if alliance in given or agent in dying or not observation["critic_ally_alliance_counts"].any():
+                continue
+            infos[agent] = {
+                **infos[agent],
+                "critic_observation": {
+                    key: value for key, value in observation.items() if _is_critic_key(key) or key in SHARED_KEYS
+                },
+            }
+            given.add(alliance)
+        stripped = {
+            agent: {key: value for key, value in observation.items() if not _is_critic_key(key)}
+            for agent, observation in observations.items()
+        }
+        return stripped, infos
 
     def _terminating_the_dead(self, observations, rewards, terminations, truncations, infos, over):
         """The agents whose unit died at this step terminated at once; the agents terminated before left out."""

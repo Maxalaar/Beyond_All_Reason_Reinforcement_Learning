@@ -42,6 +42,8 @@ Actor model configuration keys (all optional — defaults match a small network)
     terrain_cnn_channels            list  out-channels per conv layer           ([16, 32, 32])
     action_hidden_sizes             list  hidden layers of action MLP head      ([64, 32])
     activation_function_class       type  PyTorch activation class              (nn.ReLU)
+    critic_observation_space        Dict  the critic's observation, when the agents' has not its keys
+                                          (ray_multi_agent_environment.critic_observation_space)
 The critic's: centralized_critic.py.
 """
 
@@ -266,7 +268,10 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
         )
 
         # ── Centralized critic (fully separate weights) ────────────────────────────
-        self.centralized_critic = CentralizedCritic(self.observation_space, config, activation_class)
+        # Its observation: model_config["critic_observation_space"] when the environment gives it apart, once per
+        # alliance (RayMultiAgentEnvironment with critic_observation_once_per_alliance), else the agents'.
+        critic_space = config.get("critic_observation_space") or self.observation_space
+        self.centralized_critic = CentralizedCritic(critic_space, config, activation_class)
 
         self.to(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
         # Without Ray (a team played by a checkpoint, in scripts/play_games.py): is_env_runner_process would start it.

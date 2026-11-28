@@ -61,18 +61,24 @@ def environment_configuration(observation_configuration=None, controllers=None):
     )
 
 
-def exported_checkpoint(directory: Path, observation_configuration: ObservationConfiguration):
+def exported_checkpoint(directory: Path, observation_configuration: ObservationConfiguration, critic_apart=False):
     """A checkpoint folder whose policy, a small BeyondAllReasonModule trained on ``observation_configuration`` in
-    version 3 (the only one the module reads), is exported as a training exports it. Returns the module."""
+    version 3 (the only one the module reads), is exported as a training exports it. Returns the module.
+    ``critic_apart``: trained with the critic's observation apart (critic_observation_once_per_alliance)."""
     from maxalaar_reinforcement_learning.export.policy_export import export_policy
+
+    from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import critic_observation_space
 
     configuration = environment_configuration(replace(observation_configuration, version=3))
     environment = ReinforcementLearningEnvironment(configuration)
+    space = environment.observation_space("team0_unit_0")
+    model_config = {"d_level1": 16, "critic_d": 16, "terrain_cnn_channels": [4], "action_hidden_sizes": [16]}
+    if critic_apart:
+        space = gym.spaces.Dict({key: box for key, box in space.spaces.items() if not key.startswith("critic_")})
+        model_config["critic_observation_space"] = critic_observation_space(configuration)
     torch.manual_seed(0)
     module = BeyondAllReasonModule(
-        observation_space=environment.observation_space("team0_unit_0"),
-        action_space=environment.action_space("team0_unit_0"),
-        model_config={"d_level1": 16, "critic_d": 16, "terrain_cnn_channels": [4], "action_hidden_sizes": [16]},
+        observation_space=space, action_space=environment.action_space("team0_unit_0"), model_config=model_config
     )
     (directory / CHECKPOINT_FILE).parent.mkdir(parents=True, exist_ok=True)
     (directory / CHECKPOINT_FILE).touch()
@@ -196,3 +202,13 @@ def test_the_outcome_is_seen_from_the_team():
     assert team_outcome(informations(True, False), 1) == "defeat"
     assert team_outcome(informations(False, False), 1) == "draw"
     assert team_outcome(informations(True, True), 1) == "draw"
+
+
+def test_a_policy_trained_with_the_critic_apart_plays_where_the_observation_has_the_critics_keys(tmp_path):
+    exported_checkpoint(tmp_path, ObservationConfiguration(maximum_weapons_per_unit=1), critic_apart=True)
+    checkpoint = Checkpoint(tmp_path)
+    environment = ReinforcementLearningEnvironment(environment_configuration(controllers=[Agent(), checkpoint]))
+    played = environment.observation_space("team1_unit_0")
+    assert any(key.startswith("critic_") for key in played.spaces)  # the environment gives them, unread
+    policy = load_policy(checkpoint, played)
+    assert not any(entry["name"].startswith("critic_") for entry in policy.inputs)

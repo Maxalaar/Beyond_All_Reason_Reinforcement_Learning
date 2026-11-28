@@ -121,5 +121,8 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   (configuration.group_critic = True) computes the critic and GAE once per alliance and time step; the infos give
   critic_group (the alliance) and critic_time; env_config["terminate_dead_agents"] ends a unit at its death (its last
   action gets its alliance's advantage), which allows batch_mode "truncate_episodes". Checked by 4-iteration trainings
-  in both batch modes. No configuration uses it yet. Left: phase 2 (the critic's input once per alliance, memory),
-  then freezing version 3 by a test.
+  in both batch modes. Phase 2: env_config["critic_observation_once_per_alliance"] takes the critic's keys out of the
+  agents' observations, once per alliance in a living unit's infos (critic_observation), the module given
+  model_config["critic_observation_space"] = critic_observation_space(configuration); checkpoints trained so play
+  (the controller ignores the environment's critic_* keys). It saves ~7 % only in the rear-spawn scenario: the
+  terrain (64 kB of a unit's 85 kB) is in every unit's observation. No configuration uses any of it yet.
