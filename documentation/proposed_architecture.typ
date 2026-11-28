@@ -1,6 +1,6 @@
-// The architecture since 2026-11-28 (observation version 3; decided that day, implemented the same day except the
-// critic called once per alliance, step 9 of todo.md): the ally alliance and each enemy alliance apart, is_vital, the
-// entity counts. architecture.typ: the one before.
+// The architecture since 2026-11-28 (observation version 3, decided and implemented that day, the critic called once
+// per alliance by Maxalaar_Reinforcement_Learning's group_critic): the ally alliance and each enemy alliance apart,
+// is_vital, the entity counts. architecture.typ: the one before.
 //
 // Compile:       typst compile documentation/proposed_architecture.typ
 // Live preview:  typst watch documentation/proposed_architecture.typ

@@ -111,7 +111,7 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   the whole half (combined_arms_commander_self_play_ppo version_1, from its weights) changed nothing. Suspect left: the
   queries from the unit's token; the test proposed is a rear-spawn training from scratch with the learned queries.
 - Observation version 3 and the alliance architecture (decided with the user, 2026-11-28; plan and state:
-  documentation/todo.md, drawings: documentation/proposed_architecture.pdf). Keys actor_* and critic_* (context,
+  drawings: documentation/proposed_architecture.pdf). Keys actor_* and critic_* (context,
   command_mask, terrain shared), each enemy alliance in its own lists (maximum_enemy_alliances slots), is_vital, the
   counts of every list taken before truncation, the critic seen from no unit (absolute positions, drawn lists). The
   module reads version 3 only (one token per alliance, role embeddings, empty slots masked; the critic the same with
@@ -126,3 +126,6 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   model_config["critic_observation_space"] = critic_observation_space(configuration); checkpoints trained so play
   (the controller ignores the environment's critic_* keys). It saves ~7 % only in the rear-spawn scenario: the
   terrain (64 kB of a unit's 85 kB) is in every unit's observation. No configuration uses any of it yet.
+  Left (2026-11-28): the training configurations to version 3 with group_critic, terminate_dead_agents (and
+  truncate_episodes if wanted), then a real training; freezing version 3 by a test after it; to weigh, the terrain once
+  per alliance (an env-runner connector putting it back for the actor), ~4 times less memory per unit.
