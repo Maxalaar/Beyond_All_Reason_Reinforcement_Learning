@@ -4,6 +4,7 @@ import pytest
 
 pytest.importorskip("ray")
 
+import numpy as np  # noqa: E402
 from beyond_all_reason_environment.engine_configuration import GRAPHICAL_SPEED, HEADLESS_SPEED  # noqa: E402
 
 from beyond_all_reason_reinforcement_learning.checkpoint_controller import CheckpointPlayers  # noqa: E402
@@ -24,12 +25,61 @@ class ScriptedEnvironment:
         return {agent: None for agent in done}, {agent: 0.0 for agent in done}, terminations, truncations, {}
 
 
-def adapter(steps, players=None) -> RayMultiAgentEnvironment:
+def adapter(steps, players=None, environment_class=None, terminate_dead_agents=False) -> RayMultiAgentEnvironment:
     environment = RayMultiAgentEnvironment.__new__(RayMultiAgentEnvironment)
-    environment._env = ScriptedEnvironment(steps)
+    environment._env = (environment_class or ScriptedEnvironment)(steps)
     environment._checkpoint_players = players or CheckpointPlayers({})
     environment._observations = {}
+    environment._terminate_dead_agents = terminate_dead_agents
+    environment._time = 0
+    environment._playing = set(environment._env.agents)
+    environment._alliance = {"a": 0, "b": 1, "c": 0, "team1_unit_0": 1}
     return environment
+
+
+class ReportingEnvironment:
+    """Stands for ReinforcementLearningEnvironment as it reports: the living agents' observations and infos, every
+    agent's reward; every agent once the episode is over."""
+
+    def __init__(self, steps):
+        self.agents = ["a", "b", "c"]
+        self._steps = iter(steps)
+
+    def final_observations(self, agents):
+        return {agent: {"x": np.zeros(1, np.float32), "command_mask": np.ones(2, np.float32)} for agent in agents}
+
+    def step(self, actions):
+        self.agents, rewards, done = next(self._steps)
+        reporting = ["a", "b", "c"] if not self.agents else self.agents
+        observations = {agent: {"x": np.ones(1, np.float32)} for agent in reporting}
+        infos = {agent: {"enemies_defeated": agent != "b" and done} for agent in reporting}
+        everyone = dict.fromkeys(["a", "b", "c"], done)
+        return observations, rewards, everyone, dict.fromkeys(["a", "b", "c"], False), infos
+
+
+def test_a_dead_agent_can_be_terminated_at_once_with_its_alliances_reward_and_infos():
+    environment = adapter(
+        [
+            (["b", "c"], {"a": 0.25, "b": -0.25, "c": 0.25}, False),  # a's unit dies
+            ([], {"a": 1.0, "b": -1.0, "c": 1.0}, True),  # its alliance wins: every agent reported again
+        ],
+        environment_class=ReportingEnvironment,
+        terminate_dead_agents=True,
+    )
+
+    observations, rewards, terminations, truncations, infos = environment.step({"a": 0, "b": 0, "c": 0})
+    assert set(observations) == {"a", "b", "c"} and observations["a"]["x"].tolist() == [0.0]
+    assert observations["a"]["command_mask"].any()  # the environment's observation of a dead unit
+    assert terminations == {"a": True, "b": False, "c": False, "__all__": False}
+    assert rewards["a"] == 0.25  # its alliance's reward of the step
+    assert infos["a"] == {"enemies_defeated": False, "critic_group": 0, "critic_time": 1}  # c's, its ally
+    assert infos["b"]["critic_group"] == 1
+
+    observations, rewards, terminations, truncations, infos = environment.step({"b": 0, "c": 0})
+    # a, terminated before, is no longer reported, though the environment reports every agent at the end.
+    assert set(observations) == set(rewards) == {"b", "c"}
+    assert terminations == {"b": True, "c": True, "__all__": True}
+    assert infos["c"]["critic_time"] == 2
 
 
 def test_rllib_does_not_see_the_agents_a_checkpoint_plays():

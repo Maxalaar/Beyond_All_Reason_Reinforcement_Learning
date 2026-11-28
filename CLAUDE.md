@@ -116,5 +116,10 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   counts of every list taken before truncation, the critic seen from no unit (absolute positions, drawn lists). The
   module reads version 3 only (one token per alliance, role embeddings, empty slots masked; the critic the same with
   learned queries and a CLS): the configurations still in version 1 or 2 must move to version 3 to train. Checked by a
-  3-iteration training and its checkpoint playing from ONNX in the engine; not trained for real yet. Left: step 9
-  (one critic call per alliance), then freezing version 3 by a test.
+  3-iteration training and its checkpoint playing from ONNX in the engine; not trained for real yet.
+- Critic per alliance (step 9, phase 1, 2026-11-28): Maxalaar_Reinforcement_Learning's group_critic
+  (configuration.group_critic = True) computes the critic and GAE once per alliance and time step; the infos give
+  critic_group (the alliance) and critic_time; env_config["terminate_dead_agents"] ends a unit at its death (its last
+  action gets its alliance's advantage), which allows batch_mode "truncate_episodes". Checked by 4-iteration trainings
+  in both batch modes. No configuration uses it yet. Left: phase 2 (the critic's input once per alliance, memory),
+  then freezing version 3 by a test.
