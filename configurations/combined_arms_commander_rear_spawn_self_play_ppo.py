@@ -33,6 +33,12 @@ version_3 (5034 iterations, stopped 2026-11-10): its critic stayed at 0.75-0.95,
 version_1 at iteration 3507 (40.5 % victories, 53 % defeats in 200 games) and version_0 at iteration 1270 (35 %, 53 %),
 though it beat AttackNearest as often as they did (74.5 % of 200 games), with an entropy of -5.7 against -1.8 for both.
 Trained after on the whole half (combined_arms_commander_self_play_ppo version_1), it did not change.
+version_4 (decided with the user, 2026-11-28): the same game, from scratch, on the observation version 3 and the
+alliance architecture (documentation/proposed_architecture.pdf): is_vital, the counts of every list, each enemy alliance
+apart, one token per alliance, the critic seen from no unit and called once per alliance (Maxalaar_Reinforcement_
+Learning's group_critic: GAE on the alliance's trajectory, every unit getting its alliance's advantage). A dead unit is
+terminated at once (terminate_dead_agents), so the batches no longer need complete episodes: truncate_episodes, of a
+fixed size. The critic's observation goes once per alliance in the infos (critic_observation_once_per_alliance).
 What to watch: the draw rate and the episode length (armies further apart, longer episodes), the entropy (about -1.9 at
 the end of version_0). The self-play victory rate says nothing of the level: evaluate against AttackNearest (version_0
 at iteration 1270: 75.8 % of 817 games) with scripts/play_games.py. No stopping criterion: stopped by
@@ -59,19 +65,27 @@ from beyond_all_reason_environment.scenarios import combined_arms_commander_aren
 from maxalaar_reinforcement_learning.configuration.experimentation_configuration import ExperimentationConfiguration
 
 from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_module import BeyondAllReasonModule
+from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import critic_observation_space
 from beyond_all_reason_reinforcement_learning.victory_callback import VictoryCallback
+
+environment_configuration = ReinforcementLearningEnvironmentConfiguration(
+    game=GameConfiguration(scenario=combined_arms_commander_arena_rear_spawn, controllers=[Agent(), Agent()]),
+    # Version 3 since version_4 of this training; version_2 and version_3 saw the version 2, version_0 and version_1
+    # the version 1.
+    observation=ObservationConfiguration(maximum_weapons_per_unit=1, version=3),
+    action=ActionConfiguration(),
+    rewards=RewardWeights(damage_dealt=0.0, damage_received=0.0, kill=0.0, victory=1.0, defeat=-1.0),
+)
 
 combined_arms_commander_rear_spawn_self_play_ppo = ExperimentationConfiguration(
     experimentation_name="combined_arms_commander_rear_spawn_self_play_ppo",
     environment_name="beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment",
     environment_configuration={
-        "configuration": ReinforcementLearningEnvironmentConfiguration(
-            game=GameConfiguration(scenario=combined_arms_commander_arena_rear_spawn, controllers=[Agent(), Agent()]),
-            # Version 2 since version_2 of this training; version_0 and version_1 saw the version 1.
-            observation=ObservationConfiguration(maximum_weapons_per_unit=1, version=2),
-            action=ActionConfiguration(),
-            rewards=RewardWeights(damage_dealt=0.0, damage_received=0.0, kill=0.0, victory=1.0, defeat=-1.0),
-        )
+        "configuration": environment_configuration,
+        # The critic per alliance (version_4): a dead unit ends at once, its last action getting its alliance's
+        # advantage; the critic's observation once per alliance, out of the units' observations.
+        "terminate_dead_agents": True,
+        "critic_observation_once_per_alliance": True,
     },
 )
 
@@ -89,9 +103,11 @@ configuration.architecture_configuration = {
     "weapon_projector_hidden_sizes": [32],
     "number_entity_attention_heads": 1,
     "number_category_attention_heads": 1,
-    # The queries of each category, made from the observing unit's token (since version_2 of this training).
+    # The queries of each list, made from the observing unit's token (since version_2 of this training).
     "number_queries_per_category": 1,
     "category_query_hidden_sizes": [64],
+    # One token per alliance from its lists and its counts (since version_4).
+    "alliance_summary_hidden_sizes": [64],
     "number_global_attention_heads": 1,
     "number_global_attention_layers": 1,
     "global_feedforward_size": 128,
@@ -105,11 +121,15 @@ configuration.architecture_configuration = {
     "critic_weapon_projector_hidden_sizes": [32],
     "critic_number_entity_attention_heads": 1,
     "critic_number_category_attention_heads": 1,
+    "critic_number_queries_per_category": 1,
+    "critic_alliance_summary_hidden_sizes": [64],
     "critic_number_global_attention_heads": 1,
     "critic_number_global_attention_layers": 1,
     "critic_global_feedforward_size": 128,
     "critic_context_projector_hidden_sizes": [],
     "critic_terrain_cnn_channels": [16, 32, 32],
+    # The critic's observation, apart from the units' (critic_observation_once_per_alliance).
+    "critic_observation_space": critic_observation_space(environment_configuration),
 }
 
 # ── Ray: an object store of 3 GB (/dev/shm); Ray's default, 30 % of the RAM, let it grow +0.5 GB/hour ────────
@@ -137,12 +157,14 @@ configuration.clip_policy_parameter = 0.2
 configuration.entropy_coefficient = 0.001
 configuration.value_function_loss_coefficient = 1.0
 configuration.number_epochs = 10
-# Complete episodes: a dead unit's last action waits for the end of the game, which pays it the team's outcome, and
-# MultiAgentEpisode.cut() does not hand waiting actions over (cut by a batch, the unit would lose that outcome). In agent
-# steps: 12288, plus up to a game per env runner (1839 agent steps at most over 115 games, 2026-11-05), under the 20387
-# that ran the learner out of GPU memory (8 GB) on 2026-10-25, when the count was in env steps.
+# The critic per alliance (since version_4): the advantages and the value loss once per alliance and time step.
+configuration.group_critic = True
+# Cut episodes (since version_4): a dead unit ends at once (terminate_dead_agents) with its alliance's advantage, and a
+# cut game is bootstrapped with its alliance's value. Batches of 12288 agent steps, a fixed size (up to version_3:
+# complete episodes, 12288 plus up to a game per env runner, as a dead unit's last action waited for the end of the
+# game). 20387 agent steps ran the learner out of GPU memory (8 GB) on 2026-10-25.
 configuration.count_steps_by = "agent_steps"
-configuration.batch_mode = "complete_episodes"
+configuration.batch_mode = "truncate_episodes"
 configuration.rollout_fragment_length = "auto"
 configuration.train_batch_size = 12288
 configuration.minibatch_size = 512

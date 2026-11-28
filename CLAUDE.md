@@ -126,6 +126,8 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   model_config["critic_observation_space"] = critic_observation_space(configuration); checkpoints trained so play
   (the controller ignores the environment's critic_* keys). It saves ~7 % only in the rear-spawn scenario: the
   terrain (64 kB of a unit's 85 kB) is in every unit's observation. No configuration uses any of it yet.
-  Left (2026-11-28): the training configurations to version 3 with group_critic, terminate_dead_agents (and
-  truncate_episodes if wanted), then a real training; freezing version 3 by a test after it; to weigh, the terrain once
-  per alliance (an env-runner connector putting it back for the actor), ~4 times less memory per unit.
+  Version 3 frozen (2026-11-28, tests/data/observation_version_3.npz of the environment).
+  combined_arms_commander_rear_spawn_self_play_ppo moved to all of it for its version_4 (version 3, group_critic,
+  terminate_dead_agents, critic_observation_once_per_alliance, truncate_episodes); the other configurations are still
+  in version 1 or 2 (they load, but the module refuses them). To weigh: the terrain once per alliance (an env-runner
+  connector putting it back for the actor), ~4 times less memory per unit.

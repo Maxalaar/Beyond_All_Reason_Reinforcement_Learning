@@ -28,7 +28,12 @@ def test_configurations_load(path: Path, monkeypatch: pytest.MonkeyPatch):
     else:
         assert isinstance(configuration, ExperimentationConfiguration)
         build_algorithm_configuration(configuration)[1].validate()
-        # Cut by a batch, a dead unit would lose the team's outcome (MultiAgentEpisode.cut drops waiting actions).
-        assert configuration.reinforcement_learning_configuration.batch_mode == "complete_episodes"
+        reinforcement_learning = configuration.reinforcement_learning_configuration
+        if configuration.environment_configuration.get("terminate_dead_agents"):
+            # A dead unit ends at once: only the critic per alliance gives it what follows its death.
+            assert reinforcement_learning.group_critic
+        else:
+            # Cut by a batch, a dead unit would lose the team's outcome (MultiAgentEpisode.cut drops waiting actions).
+            assert reinforcement_learning.batch_mode == "complete_episodes"
         # Checkpoint plays a checkpoint from its exported policy.
         assert configuration.reinforcement_learning_configuration.export_policies_at_checkpoint
