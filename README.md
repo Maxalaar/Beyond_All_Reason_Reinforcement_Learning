@@ -84,5 +84,9 @@ python scripts/play_games.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
     --teams experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_1 AttackNearest
 
+# The curves of every training in MLflow (http://localhost:5000): add the missing iterations, then the interface
+./run.sh ../Maxalaar_Reinforcement_Learning/scripts/synchronize_mlflow.py
+bash ../Maxalaar_Reinforcement_Learning/scripts/mlflow_interface.sh
+
 pytest                                              # tests, without the engine
 ```
