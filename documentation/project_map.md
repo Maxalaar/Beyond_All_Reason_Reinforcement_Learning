@@ -57,7 +57,7 @@ Not versioned (in `.gitignore`).
 | `Beyond_All_Reason_Environment/tests/data/observation_version_3.npz` | freezes observation version 3 |
 | `Maxalaar_Reinforcement_Learning/scripts/` | `reinforcement_learning_training.py`, `continue_reinforcement_learning_training.py`, `curriculum_training.py`, `display_episodes.py`, `export_policies.py` |
 | `Maxalaar_Reinforcement_Learning/src/maxalaar_reinforcement_learning/group_critic/` | the critic per group: `GroupAdvantageEstimation`, `GroupCriticLearner` (`configuration.group_critic = True`); `group_observation.py`: keys stored once per group (`configuration.group_observation_key_spaces`) |
-| `Maxalaar_Reinforcement_Learning/src/.../monitoring/mlflow_tracking.py` | the curves in MLflow: `experiments/mlflow.db`, one MLflow experiment per experimentation, one run per version; `configuration.use_mlflow`, `scripts/synchronize_mlflow.py` (trainings made before or resumed), `scripts/mlflow_interface.sh` (the web interface, conda environment `MLflow_Interface`) |
+| `Maxalaar_Reinforcement_Learning/src/.../monitoring/mlflow_tracking.py` | the curves in MLflow: `experiments/mlflow.db`, one MLflow experiment per experimentation, one run per version; `configuration.use_mlflow`, `scripts/monitoring.py` (synchronizes, starts the web interface from the conda environment `MLflow_Interface`, opens the browser), `scripts/synchronize_mlflow.py` (the synchronization alone) |
 | `.../export/policy_export.py` | `policy.onnx` + `policy.json` at each checkpoint (`export_policies_at_checkpoint`) |
 
 Each repository has its own `README.md` and `CLAUDE.md`.
