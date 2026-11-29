@@ -20,7 +20,7 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 | `src/.../architecture/` | `BeyondAllReasonModule` (`beyond_all_reason_module.py`), drawn in [architecture.pdf](architecture.pdf): `entity_encoder.py` (level 1), `alliance_summary.py` and `category_aggregation.py` (level 2), `terrain_encoder.py`, `centralized_critic.py` |
 | `src/.../checkpoint_controller.py` | `Checkpoint(path)`: a team played by an exported policy (`policy.onnx`, onnxruntime), with the observation version of its `policy.json` |
 | `src/.../victory_callback.py` | victory, defeat and draw rates (`victory_rate_full_window`: 0 until 100 episodes per env runner) |
-| `configurations/` | one file per experiment, defining a variable named like the file (see [experiments.md](experiments.md)) |
+| `configurations/` | one file per experiment, defining a variable named like the file (see [experiments.md](experiments.md)); `monitoring_curves.py`: the Beyond All Reason curves of the monitoring page |
 | `scripts/play_games.py` | games between checkpoints, trainings (`version_N`: its latest checkpoint) and scripted controllers, without RLlib; `--swap_sides`, `--game_speed` for the window, `--deterministic` |
 | `run.sh` | `./run.sh <script> ...`: python in the conda environment, activated or not |
 | `tests/` | `pytest`, without the engine |
@@ -57,7 +57,7 @@ Not versioned (in `.gitignore`).
 | `Beyond_All_Reason_Environment/tests/data/observation_version_3.npz` | freezes observation version 3 |
 | `Maxalaar_Reinforcement_Learning/scripts/` | `reinforcement_learning_training.py`, `continue_reinforcement_learning_training.py`, `curriculum_training.py`, `display_episodes.py`, `export_policies.py` |
 | `Maxalaar_Reinforcement_Learning/src/maxalaar_reinforcement_learning/group_critic/` | the critic per group: `GroupAdvantageEstimation`, `GroupCriticLearner` (`configuration.group_critic = True`); `group_observation.py`: keys stored once per group (`configuration.group_observation_key_spaces`) |
-| `Maxalaar_Reinforcement_Learning/src/.../monitoring/mlflow_tracking.py` | the curves in MLflow: `experiments/mlflow.db`, one MLflow experiment per experimentation, one run per version; `configuration.use_mlflow`, `scripts/monitoring.py` (synchronizes, starts the web interface from the conda environment `MLflow_Interface`, opens the browser), `scripts/synchronize_mlflow.py` (the synchronization alone) |
+| `Maxalaar_Reinforcement_Learning/scripts/monitoring.py` | the curves on one page (Trackio, conda environment `Trackio_Interface`, data in `experiments/trackio/`): learning, episode, performance, then the section of this repository's `configurations/monitoring_curves.py` (beyond_all_reason) |
 | `.../export/policy_export.py` | `policy.onnx` + `policy.json` at each checkpoint (`export_policies_at_checkpoint`) |
 
 Each repository has its own `README.md` and `CLAUDE.md`.

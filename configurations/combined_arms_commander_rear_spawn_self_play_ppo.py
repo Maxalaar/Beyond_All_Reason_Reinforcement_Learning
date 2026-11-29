@@ -202,8 +202,6 @@ configuration.stopping_criterion = None
 configuration.checkpoint_frequency = 5
 # Each checkpoint with its policy exported to ONNX, playable whatever the code becomes (Checkpoint).
 configuration.export_policies_at_checkpoint = True
-# The curves into MLflow as they come (experiments/mlflow.db; a resumed training started before: synchronize_mlflow.py).
-configuration.use_mlflow = True
 configuration.number_checkpoint_to_keep = None
 configuration.checkpoint_score_attribute = None
 # display_episodes.py shows the latest checkpoint (it needs a metric to choose one).

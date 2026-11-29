@@ -84,9 +84,10 @@ python scripts/play_games.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
     --teams experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_1 AttackNearest
 
-# The curves in the browser (MLflow): brings every training up to date, opens the latest trained experimentation
-# (or the one named), one tab per curve with all its versions; Ctrl+C stops it
-./run.sh ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py
+# The curves on one page in the browser (Trackio): every training brought up to date, the experimentation trained last
+# shown (or the one named), all its versions on each curve; Ctrl+C stops it. Any python: it moves to its own conda
+# environment. The Beyond All Reason section: configurations/monitoring_curves.py
+python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py
 
 pytest                                              # tests, without the engine
 ```
