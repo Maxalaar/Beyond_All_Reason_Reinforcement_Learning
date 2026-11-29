@@ -1,4 +1,4 @@
-// Shared look of the architecture diagrams (architecture.typ, proposed_architecture.typ).
+// Shared look of the architecture diagrams (architecture.typ).
 
 #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
 

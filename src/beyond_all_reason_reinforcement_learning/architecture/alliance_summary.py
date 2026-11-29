@@ -1,4 +1,4 @@
-"""Level 2: one alliance → one token (documentation/proposed_architecture.pdf, page 2).
+"""Level 2: one alliance → one token (documentation/architecture.pdf, page 3).
 
 An alliance has two entity lists, its units and its buildings, each summed up by its own attention (K queries each),
 and the counts of its entities (log(1 + n) of its units, buildings and vital units, taken by the environment before

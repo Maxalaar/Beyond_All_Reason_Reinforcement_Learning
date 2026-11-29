@@ -1,5 +1,5 @@
 """Hierarchical attention RLModule for Beyond All Reason combat scenarios, on the observation version 3
-(documentation/proposed_architecture.pdf). Policies trained on versions 1 and 2 play from their exported ONNX.
+(documentation/architecture.pdf). Policies trained on versions 1 and 2 play from their exported ONNX.
 
 Actor (one unit's decision):
 

@@ -34,7 +34,7 @@ version_1 at iteration 3507 (40.5 % victories, 53 % defeats in 200 games) and ve
 though it beat AttackNearest as often as they did (74.5 % of 200 games), with an entropy of -5.7 against -1.8 for both.
 Trained after on the whole half (combined_arms_commander_self_play_ppo version_1), it did not change.
 version_4 (decided with the user, 2026-11-28): the same game, from scratch, on the observation version 3 and the
-alliance architecture (documentation/proposed_architecture.pdf): is_vital, the counts of every list, each enemy alliance
+alliance architecture (documentation/architecture.pdf): is_vital, the counts of every list, each enemy alliance
 apart, one token per alliance, the critic seen from no unit and called once per alliance (Maxalaar_Reinforcement_
 Learning's group_critic: GAE on the alliance's trajectory, every unit getting its alliance's advantage). A dead unit is
 terminated at once (terminate_dead_agents), so the batches no longer need complete episodes: truncate_episodes, of a

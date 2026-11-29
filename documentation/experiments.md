@@ -1,0 +1,75 @@
+# Experiments and their results
+
+Every training, oldest first, with what it taught. The folders are in `experiments/<configuration>/` (see
+[project_map.md](project_map.md)); the evaluations are `scripts/play_games.py` runs, their logs in `evaluations/`.
+In self-play, the victory rate a training logs (~50 %) says nothing of its level: only games against a script or
+another checkpoint do.
+
+## Summary of the rear-spawn self-play (the current line)
+
+`combined_arms_commander_rear_spawn_self_play_ppo`: a commander and combined arms per side, spawned at the rear of
+their half; the game ends when a commander dies.
+
+| Version | Dates | Observation, architecture | Iterations | Against AttackNearest | Head to head |
+|---|---|---|---|---|---|
+| version_0 | until 2026-11-05 | version 1, learned queries, a dead unit's reward 0 | 1270 | 75.8 % (817 games) | — |
+| version_1 | 2026-11-06 | version 1, learned queries, team outcome (+1/-1 for the whole team) | 3585 | 82 of 109 games at iteration 984; 18 of 20 from ONNX | iteration 3585 against version_0 (1270): 42 % victories, 38 % defeats, 20 % draws (100 games) |
+| version_2 | 2026-11-08 | version 2, queries from the unit's token | 614 | — | the critic died at iteration 614 (explained variance 0.75 → 0, no NaN) |
+| version_3 | 2026-11-08 to 2026-11-10 | the same as version_2, rerun | 5034 | 74.5 % | lost to version_1 (40.5 %) and version_0 (35 %); entropy -5.7 |
+| version_4 | 2026-11-28 to 2026-11-29 | version 3 (alliances apart, is_vital, counts), critic per alliance | 1506 | not measured | against version_1 (iteration 984): 24.5 % victories, 26.5 % defeats, 49 % draws (200 games) |
+
+## version_4 (2026-11-28 22:50 to 2026-11-29 10:20)
+
+Observation version 3 and the alliance architecture (pages 1 to 5 of [architecture.pdf](architecture.pdf)),
+`group_critic`, `terminate_dead_agents`, `critic_observation_once_per_alliance`, `batch_mode` `"truncate_episodes"`.
+Stopped by the user at iteration 1506 (checkpoint_000300, kept in `saved_checkpoints/`).
+
+- The critic stayed healthy throughout: explained variance 0.95 to 0.98 (minimum 0.89), no NaN.
+- Entropy: 1.57 → -1.47 (iteration 315) → -5.1 (715) → -7.4 (1010), then stable between -6.1 and -7.6.
+- Draws rose after iteration 900: 1.5 % until 1000, 5.5 % at 1200, 7 % at 1350, 12 % at 1500; episodes from 39 to
+  ~61 decisions. The same start as combined_arms_self_play_ppo version_2 (draws 25-38 %).
+- 5 restarts: 2 memory stops (91-92 %, 00:25 and 00:49), 2 workers killed by Ray's memory monitor (95 %) while a game
+  window was open beside it (09:51, 09:53), 1 memory stop (10:16, a window again). Each resumed from its checkpoint.
+- Memory, between engine restarts: engines +0.22 GB/h (reset by `games_before_engine_restart`), the rest (learner,
+  env runners, object store) +0.25 GB/h, reset only by a resume: a memory stop every ~10 hours.
+- Against version_1 (iteration 984), 3 games in the window: 1 victory, 2 draws, 92 decisions per game.
+- Against version_1 (iteration 984), 200 games without window, 100 on each side (2026-11-29,
+  `evaluations/evaluation_version_4_against_version_1_2026-11-29.log`): **24.5 % victories, 26.5 % defeats, 49 %
+  draws**, 84 decisions per game (27/24/49 % on team 0, 22/29/49 % on team 1). As strong as version_1, no more: half
+  the games end at the time limit, where version_1 against version_0 drew 20 %. The draws seen in its self-play (12 %)
+  are worse against another policy.
+
+## Earlier experiments
+
+- **pawn_curriculum** (stages numbered from 1): 1v1 and 5v5 against Passive reach 90 % victories in ~30 min. 5v5
+  against HoldAndFire got stuck avoiding the fight (draws 0, defeats -1). 5 against 1 to 5 AttackNearest (version_1,
+  2026-10-22) plateaued at ~80 % for 900 iterations (100 % against 1-2, 35 % against 5: the Pawn fight leaves little
+  beyond numbers), entropy drifting up (4.8 → 6.7) at coefficient 0.005. Stage 3 became combined arms (3
+  Shellshockers, 5 Stouts, 10 Pawns against 3 to 6 Stouts and 15 to 30 AttackNearest Pawns, until 80 %, entropy
+  0.001). Against Pawns only (version_2) the west Stouts won 100 % at once; with east Stouts the stage 2 policy starts
+  at 50 %, a scripted attack of the nearest enemy at 70 %. A Shellshocker alone was judged uninteresting (slow shells).
+- **Stopping criteria** use `victory_rate_full_window`: on `victory_rate`, stages 2 and 3 of version_2 stopped after
+  15 to 30 episodes.
+- **The target point**, until 2026-10-25, was RLlib's Gaussian for a Box space, clipped to the map: stage 3 of
+  version_3 drifted to a mean of (-4.4, -4.3), standard deviation ~5 (97 % of the draws off the map), hence the entropy
+  drifts. Since then a Gaussian squashed into the map (`_BoundedTarget`).
+- **combined_arms_self_play_ppo** version_2 (848 iterations, 2026-10-25): the entropy fell steadily, but the draws
+  rose to 25-38 % for hours (episodes near the time limit). Hence the commander arena: a commander per side, the game
+  ends when one dies (20 scripted games, no draw, ~26 decisions per game).
+- **combined_arms_commander_self_play_ppo** (whole-half spawn): version_1 continued version_3 of the rear spawn for
+  1565 iterations; nothing changed.
+
+## Lessons kept
+
+- Memory (31 GB, no swap): the desktop takes 7-10 GB. A training of 2 env runners takes ~19 GB at once; a game window
+  beside it (3-4 GB) is enough to reach Ray's 95 % and lose workers. Evaluations with `EnvRunner.sample(num_episodes)`
+  kept their episodes (~65 kB per agent step): `play_games.py` plays without RLlib for that.
+- Batch size: count in agent steps (`count_steps_by` `"agent_steps"`), else it varies with the deaths and episode
+  lengths until the GPU (8 GB) runs out.
+- The training scripts exit with 0 even when the trial errored: `start_training.sh` looks for "Number of errored
+  trials" in the log.
+- A team wins or loses together, its dead units too (since 2026-11-05): before, a unit of a losing side was better off
+  dead. With `complete_episodes`, a dead unit stays waiting until the end; with `terminate_dead_agents` (critic per
+  alliance) it ends at its death and gets its alliance's advantage.
+- Checkpoints play from their exported ONNX: the architecture can change in place; the observation is versioned
+  instead (1, 2, 3; 3 frozen by a test of the environment).

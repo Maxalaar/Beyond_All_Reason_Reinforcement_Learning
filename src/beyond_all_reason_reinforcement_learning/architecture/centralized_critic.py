@@ -1,7 +1,7 @@
 """Centralized critic (Centralized Training, Decentralized Execution), on the observation version 3.
 
 It sees the whole game from no unit (the environment's critic_* keys: each alliance whole, absolute positions) and
-gives the value of the agents' alliance (documentation/proposed_architecture.pdf, page 3):
+gives the value of the agents' alliance (documentation/architecture.pdf, page 4):
 
     Level 1  its own EntityEncoder, every entity of every list
     Level 2  AllianceSummary with learned queries: one for the ally alliance, one shared by every enemy alliance
