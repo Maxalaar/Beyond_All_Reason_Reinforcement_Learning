@@ -65,7 +65,10 @@ from beyond_all_reason_environment.scenarios import combined_arms_commander_aren
 from maxalaar_reinforcement_learning.configuration.experimentation_configuration import ExperimentationConfiguration
 
 from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_module import BeyondAllReasonModule
-from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import critic_observation_space
+from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import (
+    critic_observation_space,
+    group_observation_key_spaces,
+)
 from beyond_all_reason_reinforcement_learning.victory_callback import VictoryCallback
 
 environment_configuration = ReinforcementLearningEnvironmentConfiguration(
@@ -86,6 +89,9 @@ combined_arms_commander_rear_spawn_self_play_ppo = ExperimentationConfiguration(
         # advantage; the critic's observation once per alliance, out of the units' observations.
         "terminate_dead_agents": True,
         "critic_observation_once_per_alliance": True,
+        # The terrain once per alliance too (since 2026-11-29, version_4 at iteration 2350): stored in the critic's
+        # observation only, put back for the policy by the library (configuration.group_observation_key_spaces).
+        "terrain_once_per_alliance": True,
     },
 )
 
@@ -159,6 +165,8 @@ configuration.value_function_loss_coefficient = 1.0
 configuration.number_epochs = 10
 # The critic per alliance (since version_4): the advantages and the value loss once per alliance and time step.
 configuration.group_critic = True
+# The keys the environment leaves to the critic's observation of the alliance (terrain_once_per_alliance).
+configuration.group_observation_key_spaces = group_observation_key_spaces(environment_configuration)
 # Cut episodes (since version_4): a dead unit ends at once (terminate_dead_agents) with its alliance's advantage, and a
 # cut game is bootstrapped with its alliance's value. Batches of 12288 agent steps, a fixed size (up to version_3:
 # complete episodes, 12288 plus up to a game per env runner, as a dead unit's last action waited for the end of the

@@ -28,6 +28,10 @@ the critic's keys (critic_*), and the critic's observation (its keys, the contex
 alliance and decision step in the infos of a living agent of that alliance (critic_observation), so that RLlib stores
 it once per alliance: for Maxalaar_Reinforcement_Learning's group_critic, the module given
 critic_observation_space(configuration) as its model_config["critic_observation_space"].
+With ``env_config["terrain_once_per_alliance"]`` too, the agents' observations also lose the terrain (64 kB of a unit's
+~78 kB, the same for every unit of an alliance), which the critic's observation of the alliance already holds: the
+library puts it back for the policy (group_critic/group_observation.py), given
+group_observation_key_spaces(configuration) as configuration.group_observation_key_spaces.
 
 The teams with a Checkpoint controller are played here: RLlib only sees the agents of the Agent() teams.
 """
@@ -95,6 +99,17 @@ def critic_observation_space(configuration: ReinforcementLearningEnvironmentConf
     return spaces.Dict({key: box for key, box in full.spaces.items() if _is_critic_key(key) or key in SHARED_KEYS})
 
 
+# The keys of the agents' observations that terrain_once_per_alliance leaves to the critic's observation of the alliance.
+ALLIANCE_KEYS = ("terrain",)
+
+
+def group_observation_key_spaces(configuration: ReinforcementLearningEnvironmentConfiguration) -> dict:
+    """The spaces of the keys terrain_once_per_alliance leaves out (ALLIANCE_KEYS): for the library's
+    configuration.group_observation_key_spaces."""
+    space = critic_observation_space(configuration)
+    return {key: space[key] for key in ALLIANCE_KEYS}
+
+
 class RayMultiAgentEnvironment(MultiAgentEnv):
     def __init__(self, env_config=None):
         super().__init__()
@@ -120,8 +135,12 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
         if self._critic_apart:
             if not all(any(_is_critic_key(key) for key in space.spaces) for space in self.observation_spaces.values()):
                 raise ValueError("critic_observation_once_per_alliance needs the observation version 3")
+        self._terrain_apart = bool(env_config.get("terrain_once_per_alliance", False))
+        if self._terrain_apart and not self._critic_apart:
+            raise ValueError("terrain_once_per_alliance needs critic_observation_once_per_alliance (which carries it)")
+        if self._critic_apart:
             self.observation_spaces = {
-                agent: spaces.Dict({key: box for key, box in space.spaces.items() if not _is_critic_key(key)})
+                agent: spaces.Dict({key: box for key, box in space.spaces.items() if self._kept(key)})
                 for agent, space in self.observation_spaces.items()
             }
         self.action_spaces = {agent: self._env.action_space(agent) for agent in self.possible_agents}
@@ -131,6 +150,10 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
                 "the teams of agents trained together share one policy: they need the same observation, give "
                 "Agent(observation=...) only to the teams a checkpoint plays"
             )
+
+    def _kept(self, key: str) -> bool:
+        """Whether ``key`` stays in the agents' observations (not the critic's own, nor left to it)."""
+        return not _is_critic_key(key) and not (self._terrain_apart and key in ALLIANCE_KEYS)
 
     def _for_rllib(self, values: dict) -> dict:
         """``values`` without the agents the checkpoints play."""
@@ -191,7 +214,7 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
             }
             given.add(alliance)
         stripped = {
-            agent: {key: value for key, value in observation.items() if not _is_critic_key(key)}
+            agent: {key: value for key, value in observation.items() if self._kept(key)}
             for agent, observation in observations.items()
         }
         return stripped, infos

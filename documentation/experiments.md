@@ -43,6 +43,23 @@ Stopped by the user at iteration 1506 (checkpoint_000300, kept in `saved_checkpo
   draw**, 33 decisions per game (80 % on team 0, 73 % on team 1). The level of versions 0, 1 and 3 (74.5 to 75.8 %):
   the draws come only against a policy, which does not rush in as the script does.
 
+## Terrain once per alliance (2026-11-29)
+
+The terrain (64 × 64 × 4 float32, 64 kB of a unit's ~78 kB) is the same for every unit of an alliance: stored once
+per alliance and decision step since `terrain_once_per_alliance` (see CLAUDE.md). A batch of 12288 agent steps holds
+~72 MB of terrain instead of ~786 MB. A throwaway training of 12 iterations with it, against version_4 resumed
+(both a few minutes in):
+
+| Process | Without | With |
+|---|---|---|
+| Driver | 1.2 GB | 0.8 GB |
+| Algorithm | 2.9 GB | 1.4 GB |
+| Learner | 4.7 GB | 3.1 GB |
+| 2 env runners | 4.9 GB | 2.3 GB |
+| 2 engines | 7.1 GB | 7.0 GB |
+
+About 6 GB less, at the same time per iteration (~27 s). Its exported policy played 2 games from ONNX in the engine.
+
 ## Earlier experiments
 
 - **pawn_curriculum** (stages numbered from 1): 1v1 and 5v5 against Passive reach 90 % victories in ~30 min. 5v5

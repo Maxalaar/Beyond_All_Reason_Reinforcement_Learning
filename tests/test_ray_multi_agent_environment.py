@@ -8,7 +8,10 @@ import numpy as np  # noqa: E402
 from beyond_all_reason_environment.engine_configuration import GRAPHICAL_SPEED, HEADLESS_SPEED  # noqa: E402
 
 from beyond_all_reason_reinforcement_learning.checkpoint_controller import CheckpointPlayers  # noqa: E402
-from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import RayMultiAgentEnvironment  # noqa: E402
+from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import (  # noqa: E402
+    RayMultiAgentEnvironment,
+    group_observation_key_spaces,
+)
 
 
 class ScriptedEnvironment:
@@ -26,7 +29,7 @@ class ScriptedEnvironment:
 
 
 def adapter(
-    steps, players=None, environment_class=None, terminate_dead_agents=False, critic_apart=False
+    steps, players=None, environment_class=None, terminate_dead_agents=False, critic_apart=False, terrain_apart=False
 ) -> RayMultiAgentEnvironment:
     environment = RayMultiAgentEnvironment.__new__(RayMultiAgentEnvironment)
     environment._env = (environment_class or ScriptedEnvironment)(steps)
@@ -34,6 +37,7 @@ def adapter(
     environment._observations = {}
     environment._terminate_dead_agents = terminate_dead_agents
     environment._critic_apart = critic_apart
+    environment._terrain_apart = terrain_apart
     environment._time = 0
     environment._playing = set(environment._env.agents)
     environment._alliance = {"a": 0, "b": 1, "c": 0, "team1_unit_0": 1}
@@ -254,7 +258,13 @@ class ReportingWithCriticEnvironment(ReportingEnvironment):
 
     def _with_critic(self, observation: dict, alive: bool) -> dict:
         counts = np.full(3, float(alive), np.float32)
-        return {**observation, "context": np.ones(2), "critic_ally_alliance_counts": counts, "critic_value": np.ones(1)}
+        return {
+            **observation,
+            "context": np.ones(2),
+            "terrain": np.ones((2, 2, 4)),
+            "critic_ally_alliance_counts": counts,
+            "critic_value": np.ones(1),
+        }
 
     def final_observations(self, agents):
         return {agent: self._with_critic(observation, False) for agent, observation in super().final_observations(agents).items()}
@@ -277,8 +287,21 @@ def test_the_critics_observation_can_go_once_per_alliance_in_a_living_agents_inf
     assert all("context" in o and not any(key.startswith("critic_") for key in o) for o in observations.values())
     # The critic's observation once per alliance: c's for alliance 0 (a's unit is dead), b's for alliance 1.
     assert "critic_observation" not in infos["a"]
-    assert set(infos["c"]["critic_observation"]) == {"context", "critic_ally_alliance_counts", "critic_value"}
+    assert set(infos["c"]["critic_observation"]) == {"context", "terrain", "critic_ally_alliance_counts", "critic_value"}
     assert "critic_observation" in infos["b"]
+
+
+def test_the_terrain_can_go_once_per_alliance_with_the_critics_observation():
+    environment = adapter(
+        [(["b", "c"], {"a": 0.25, "b": -0.25, "c": 0.25}, False)],
+        environment_class=ReportingWithCriticEnvironment,
+        terminate_dead_agents=True,
+        critic_apart=True,
+        terrain_apart=True,
+    )
+    observations, _, _, _, infos = environment.step({"a": 0, "b": 0, "c": 0})
+    assert all("terrain" not in observation and "context" in observation for observation in observations.values())
+    assert "terrain" in infos["c"]["critic_observation"] and "terrain" in infos["b"]["critic_observation"]
 
 
 def test_the_agents_observation_space_loses_the_critics_keys_when_they_go_apart():
@@ -302,3 +325,11 @@ def test_the_agents_observation_space_loses_the_critics_keys_when_they_go_apart(
     assert "actor_self_chassis" in space.spaces and not any(key.startswith("critic_") for key in space.spaces)
     with pytest.raises(ValueError, match="version 3"):
         RayMultiAgentEnvironment({"configuration": configuration(2), "critic_observation_once_per_alliance": True})
+
+    environment = RayMultiAgentEnvironment(
+        {"configuration": configuration(3), "critic_observation_once_per_alliance": True, "terrain_once_per_alliance": True}
+    )
+    assert "terrain" not in environment.observation_spaces["team0_unit_0"].spaces
+    assert set(group_observation_key_spaces(configuration(3))) == {"terrain"}
+    with pytest.raises(ValueError, match="needs critic_observation_once_per_alliance"):
+        RayMultiAgentEnvironment({"configuration": configuration(3), "terrain_once_per_alliance": True})

@@ -16,7 +16,7 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 
 | Path | What |
 |---|---|
-| `src/beyond_all_reason_reinforcement_learning/ray_multi_agent_environment.py` | `RayMultiAgentEnvironment`: the game as an RLlib `MultiAgentEnv`, one agent per unit; teams played by a checkpoint hidden from RLlib; critic per alliance (`critic_group`, `critic_time`, `terminate_dead_agents`, `critic_observation_once_per_alliance`); the game window (`render_mode`) |
+| `src/beyond_all_reason_reinforcement_learning/ray_multi_agent_environment.py` | `RayMultiAgentEnvironment`: the game as an RLlib `MultiAgentEnv`, one agent per unit; teams played by a checkpoint hidden from RLlib; critic per alliance (`critic_group`, `critic_time`, `terminate_dead_agents`, `critic_observation_once_per_alliance`, `terrain_once_per_alliance`); the game window (`render_mode`) |
 | `src/.../architecture/` | `BeyondAllReasonModule` (`beyond_all_reason_module.py`), drawn in [architecture.pdf](architecture.pdf): `entity_encoder.py` (level 1), `alliance_summary.py` and `category_aggregation.py` (level 2), `terrain_encoder.py`, `centralized_critic.py` |
 | `src/.../checkpoint_controller.py` | `Checkpoint(path)`: a team played by an exported policy (`policy.onnx`, onnxruntime), with the observation version of its `policy.json` |
 | `src/.../victory_callback.py` | victory, defeat and draw rates (`victory_rate_full_window`: 0 until 100 episodes per env runner) |
@@ -56,7 +56,7 @@ Not versioned (in `.gitignore`).
 | `Beyond_All_Reason_Environment/scripts/` | `download_game_data.py` (engine, game, maps into `game_data/`), `run.py` (scripted games, replays) |
 | `Beyond_All_Reason_Environment/tests/data/observation_version_3.npz` | freezes observation version 3 |
 | `Maxalaar_Reinforcement_Learning/scripts/` | `reinforcement_learning_training.py`, `continue_reinforcement_learning_training.py`, `curriculum_training.py`, `display_episodes.py`, `export_policies.py` |
-| `Maxalaar_Reinforcement_Learning/src/maxalaar_reinforcement_learning/group_critic/` | the critic per group: `GroupAdvantageEstimation`, `GroupCriticLearner` (`configuration.group_critic = True`) |
+| `Maxalaar_Reinforcement_Learning/src/maxalaar_reinforcement_learning/group_critic/` | the critic per group: `GroupAdvantageEstimation`, `GroupCriticLearner` (`configuration.group_critic = True`); `group_observation.py`: keys stored once per group (`configuration.group_observation_key_spaces`) |
 | `.../export/policy_export.py` | `policy.onnx` + `policy.json` at each checkpoint (`export_policies_at_checkpoint`) |
 
 Each repository has its own `README.md` and `CLAUDE.md`.

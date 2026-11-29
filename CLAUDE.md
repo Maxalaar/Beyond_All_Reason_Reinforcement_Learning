@@ -65,7 +65,14 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   env_config["terminate_dead_agents"] ends a unit at its death (allows "truncate_episodes");
   env_config["critic_observation_once_per_alliance"] puts the critic's keys in one living unit's infos per alliance
   (the module given model_config["critic_observation_space"]). It saves ~7 % only: the terrain is 64 kB of a unit's
-  85 kB. To weigh: the terrain once per alliance (~4 times less memory per unit).
+  85 kB.
+- Terrain once per alliance (2026-11-29): env_config["terrain_once_per_alliance"] (needs
+  critic_observation_once_per_alliance) takes the terrain out of the agents' observations; the critic's observation
+  of the alliance carries it. The library puts it back for the policy (configuration.group_observation_key_spaces =
+  group_observation_key_spaces(configuration): AddGroupObservationKeys in the env-to-module pipeline, the learner
+  from its critic table). The module and the exported ONNX still see the terrain: checkpoints of either kind play.
+  Measured 12 iterations in: driver 0.8, algorithm 1.4, learner 3.1, env runners 2.3 GB, against 1.2, 2.9, 4.7, 4.9
+  without it (~6 GB less).
 
 ## Running trainings
 - Never start a real training before the user says so; once started, check it every 3 hours (state, restarts,
