@@ -17,15 +17,11 @@ from maxalaar_reinforcement_learning.training.curriculum_training import check_s
 from maxalaar_reinforcement_learning.utilities.save.get_configuration_class import get_configuration_class  # noqa: E402
 
 CONFIGURATIONS = Path(__file__).resolve().parents[1] / "configurations"
-# Not a training: the Beyond All Reason curves of the monitoring page.
-MONITORING_CURVES = CONFIGURATIONS / "monitoring_curves.py"
+# What this project adds to the monitoring page (Maxalaar_Reinforcement_Learning's scripts/monitoring.py).
+MONITORING_CURVES = CONFIGURATIONS.parent / "monitoring" / "curves.py"
 
 
-@pytest.mark.parametrize(
-    "path",
-    sorted(set(CONFIGURATIONS.glob("*.py")) - {MONITORING_CURVES}) + sorted((CONFIGURATIONS / "legacy").glob("*.py")),
-    ids=lambda path: path.stem,
-)
+@pytest.mark.parametrize("path", sorted(CONFIGURATIONS.glob("*.py")), ids=lambda path: path.stem)
 def test_configurations_load(path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.chdir(CONFIGURATIONS.parent)  # stage paths of a curriculum are relative to the repository root
     configuration = get_configuration_class(str(path))
@@ -48,7 +44,7 @@ def test_configurations_load(path: Path, monkeypatch: pytest.MonkeyPatch):
 def test_the_monitoring_curves_read_a_result():
     namespace: dict = {}
     exec(MONITORING_CURVES.read_text(), namespace)
-    curves = namespace["monitoring_curves"]
+    curves = namespace["curves"]
     result = {"env_runners": {"victory_rate": 0.5, "defeat_rate": 0.4}}
     assert {name: function(result) for name, function in curves.items()} == pytest.approx(
         {"beyond_all_reason/victory_rate": 0.5, "beyond_all_reason/defeat_rate": 0.4, "beyond_all_reason/draw_rate": 0.1}

@@ -23,19 +23,17 @@ Where everything is: [documentation/project_map.md](documentation/project_map.md
   - `checkpoint_controller.py`: `Checkpoint(path)`, a team played by an exported policy (ONNX);
   - `victory_callback.py`: `VictoryCallback`, victory and defeat rates over the last 100 episodes of each env runner,
     and the victory rate against each number of opponents.
-- `configurations/`: the experiments in use (`environment_name` is the class path of `RayMultiAgentEnvironment`):
-  - `combined_arms_commander_rear_spawn_self_play_ppo.py`: a commander and combined arms per side, spawned at the rear
-    of each half, in self-play; the game ends when a commander dies (the current line, observation version 3);
-  - `one_versus_one_ppo.py`: 1 agent against 1 passive Pawn (observation version 1: to move to version 3 to train);
-  - `monitoring_curves.py`: the Beyond All Reason curves of the monitoring page;
-  - `legacy/`: the configurations not used anymore, kept to read their experiments (see
-    [documentation/experiments.md](documentation/experiments.md)): the Pawn curriculum and its stages, the 5 against 5,
-    combined arms against AttackNearest, the first self-plays (observation versions 1 and 2: they load, but the
-    network reads version 3 only).
+- `configurations/`: the experiment in use, `combined_arms_commander_rear_spawn_self_play_ppo.py` (a commander and
+  combined arms per side, spawned at the rear of each half, in self-play; the game ends when a commander dies;
+  observation version 3). `environment_name` is the class path of `RayMultiAgentEnvironment`.
+- `monitoring/curves.py`: the Beyond All Reason curves of the monitoring page.
 - `scripts/play_games.py`: games between checkpoints, trainings and scripted controllers, without RLlib.
 - `run.sh`: runs a script in the conda environment, activated or not.
 - `documentation/`: the project map, the experiments, the architecture.
-- `experiments/`: the results (checkpoints, logs, evaluations), not versioned.
+- `experiments/`: the results (checkpoints, logs, evaluations) of the experiments in use, not versioned.
+- `legacy/`: what is not used anymore, not versioned: `legacy/configurations` (the Pawn curriculum and its stages,
+  1 against 1, 5 against 5, combined arms against AttackNearest, the first self-plays, in observation versions 1 and 2)
+  and `legacy/experiments` (their results). See [documentation/experiments.md](documentation/experiments.md).
 
 ## Installation
 
@@ -71,9 +69,8 @@ python scripts/play_games.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
     --teams experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_4 AttackNearest
 
-# The curves on one page in the browser (Trackio): every training of experiments/ brought up to date, each
-# experimentation a project to pick at the top of the page, all its versions on each curve; Ctrl+C stops it. Any
-# python: it moves to its own conda environment. The Beyond All Reason section: configurations/monitoring_curves.py
+# Every training of experiments/ on one page in the browser (Trackio), brought up to date; Ctrl+C stops it. Any python:
+# it moves to its own conda environment. The Beyond All Reason section of the page: monitoring/curves.py
 python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py
 
 pytest                                              # tests, without the engine

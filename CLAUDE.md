@@ -38,6 +38,9 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   documentation/architecture.pdf (typst compile documentation/architecture.typ): the network since 2026-11-28, then
   the one before. Keep them up to date rather than adding experiment history here.
 - `./run.sh <script>` runs python in the conda environment, activated or not.
+- Monitoring (decided with the user, 2026-11-29): Trackio, `python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py`
+  from this folder shows every training of experiments/ on one page; this project's curves in monitoring/curves.py.
+  MLflow was tried and removed (the user found Trackio much clearer).
 
 ## Decisions that shape the code
 - No unit type one-hot in the observation (user's choice, 2026-10-23): a unit is known by its chassis and weapons,
@@ -57,9 +60,9 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   refused by Checkpoint.
 - Observation version 3 and the alliance architecture (2026-11-28): keys actor_* and critic_* (context, command_mask,
   terrain shared), each enemy alliance in its own lists (maximum_enemy_alliances slots), is_vital, the counts of every
-  list taken before truncation, the critic seen from no unit. The module reads version 3 only: the configurations still
-  in version 1 or 2 (every one but combined_arms_commander_rear_spawn_self_play_ppo) load, but must move to version 3 to
-  train.
+  list taken before truncation, the critic seen from no unit. The module reads version 3 only: the configurations in
+  version 1 or 2 are in legacy/configurations (not versioned since 2026-11-29, with their results in
+  legacy/experiments); configurations/ holds only the one in use.
 - Critic per alliance (2026-11-28): Maxalaar_Reinforcement_Learning's group_critic (configuration.group_critic = True)
   computes the critic and GAE once per alliance and time step from the infos critic_group and critic_time;
   env_config["terminate_dead_agents"] ends a unit at its death (allows "truncate_episodes");
