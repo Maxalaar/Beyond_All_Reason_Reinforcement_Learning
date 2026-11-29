@@ -16,7 +16,7 @@ their half; the game ends when a commander dies.
 | version_1 | 2026-11-06 | version 1, learned queries, team outcome (+1/-1 for the whole team) | 3585 | 82 of 109 games at iteration 984; 18 of 20 from ONNX | iteration 3585 against version_0 (1270): 42 % victories, 38 % defeats, 20 % draws (100 games) |
 | version_2 | 2026-11-08 | version 2, queries from the unit's token | 614 | — | the critic died at iteration 614 (explained variance 0.75 → 0, no NaN) |
 | version_3 | 2026-11-08 to 2026-11-10 | the same as version_2, rerun | 5034 | 74.5 % | lost to version_1 (40.5 %) and version_0 (35 %); entropy -5.7 |
-| version_4 | 2026-11-28 to 2026-11-29 | version 3 (alliances apart, is_vital, counts), critic per alliance | 1506 | not measured | against version_1 (iteration 984): 24.5 % victories, 26.5 % defeats, 49 % draws (200 games) |
+| version_4 | 2026-11-28 to 2026-11-29 | version 3 (alliances apart, is_vital, counts), critic per alliance | 1506 | 76.5 % (200 games, both sides) | against version_1 (iteration 984): 24.5 % victories, 26.5 % defeats, 49 % draws (200 games) |
 
 ## version_4 (2026-11-28 22:50 to 2026-11-29 10:20)
 
@@ -38,6 +38,10 @@ Stopped by the user at iteration 1506 (checkpoint_000300, kept in `saved_checkpo
   draws**, 84 decisions per game (27/24/49 % on team 0, 22/29/49 % on team 1). As strong as version_1, no more: half
   the games end at the time limit, where version_1 against version_0 drew 20 %. The draws seen in its self-play (12 %)
   are worse against another policy.
+- Against AttackNearest, 200 games, 100 on each side (2026-11-29,
+  `evaluations/evaluation_version_4_against_attack_nearest_2026-11-29.log`): **76.5 % victories, 23.5 % defeats, no
+  draw**, 33 decisions per game (80 % on team 0, 73 % on team 1). The level of versions 0, 1 and 3 (74.5 to 75.8 %):
+  the draws come only against a policy, which does not rush in as the script does.
 
 ## Earlier experiments
 
