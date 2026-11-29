@@ -22,7 +22,7 @@ Expected episode length: at most ~113 decisions (2 game-minutes at 32 frames/dec
 
 Usage (from this repository root, with this package installed: pip install -e .):
     python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
-        --experimentation_configuration_file configurations/combined_arms_attack_nearest_ppo.py
+        --experimentation_configuration_file configurations/legacy/combined_arms_attack_nearest_ppo.py
 """
 
 import torch.nn as nn

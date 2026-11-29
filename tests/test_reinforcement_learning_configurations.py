@@ -22,7 +22,9 @@ MONITORING_CURVES = CONFIGURATIONS / "monitoring_curves.py"
 
 
 @pytest.mark.parametrize(
-    "path", sorted(set(CONFIGURATIONS.glob("*.py")) - {MONITORING_CURVES}), ids=lambda path: path.stem
+    "path",
+    sorted(set(CONFIGURATIONS.glob("*.py")) - {MONITORING_CURVES}) + sorted((CONFIGURATIONS / "legacy").glob("*.py")),
+    ids=lambda path: path.stem,
 )
 def test_configurations_load(path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.chdir(CONFIGURATIONS.parent)  # stage paths of a curriculum are relative to the repository root

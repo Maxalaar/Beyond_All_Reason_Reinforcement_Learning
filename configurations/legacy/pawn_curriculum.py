@@ -14,7 +14,7 @@ opponents that come to fight with an army whose formation matters.
 
 Usage (from this repository root; the same command resumes the curriculum where it stopped, --new starts a new run):
     python ../Maxalaar_Reinforcement_Learning/scripts/curriculum_training.py \
-        --curriculum_configuration_file configurations/pawn_curriculum.py
+        --curriculum_configuration_file configurations/legacy/pawn_curriculum.py
 """
 
 from maxalaar_reinforcement_learning.configuration.curriculum_configuration import CurriculumConfiguration
@@ -23,7 +23,7 @@ pawn_curriculum = CurriculumConfiguration(
     curriculum_name="pawn_curriculum",
     stages=[
         "configurations/one_versus_one_ppo.py",
-        "configurations/five_versus_five_passive_ppo.py",
-        "configurations/combined_arms_attack_nearest_ppo.py",
+        "configurations/legacy/five_versus_five_passive_ppo.py",
+        "configurations/legacy/combined_arms_attack_nearest_ppo.py",
     ],
 )

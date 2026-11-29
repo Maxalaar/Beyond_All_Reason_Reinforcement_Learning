@@ -35,7 +35,7 @@ experiments/combined_arms_commander_self_play_ppo/start_training.sh (stops and r
 TRAINING_PATH=<version_N> resumes that version, INITIALIZATION_CHECKPOINT_PATH=<checkpoint> starts from those weights),
 or
     python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
-        --experimentation_configuration_file configurations/combined_arms_commander_self_play_ppo.py \
+        --experimentation_configuration_file configurations/legacy/combined_arms_commander_self_play_ppo.py \
         [--initialization_checkpoint_path <checkpoint>]
 """
 

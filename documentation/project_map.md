@@ -20,7 +20,7 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 | `src/.../architecture/` | `BeyondAllReasonModule` (`beyond_all_reason_module.py`), drawn in [architecture.pdf](architecture.pdf): `entity_encoder.py` (level 1), `alliance_summary.py` and `category_aggregation.py` (level 2), `terrain_encoder.py`, `centralized_critic.py` |
 | `src/.../checkpoint_controller.py` | `Checkpoint(path)`: a team played by an exported policy (`policy.onnx`, onnxruntime), with the observation version of its `policy.json` |
 | `src/.../victory_callback.py` | victory, defeat and draw rates (`victory_rate_full_window`: 0 until 100 episodes per env runner) |
-| `configurations/` | one file per experiment, defining a variable named like the file (see [experiments.md](experiments.md)); `monitoring_curves.py`: the Beyond All Reason curves of the monitoring page |
+| `configurations/` | the experiments in use, one file each, defining a variable named like the file: `combined_arms_commander_rear_spawn_self_play_ppo.py` (the current line), `one_versus_one_ppo.py`; `monitoring_curves.py`: the Beyond All Reason curves of the monitoring page; `legacy/`: the configurations not used anymore (see [experiments.md](experiments.md)) |
 | `scripts/play_games.py` | games between checkpoints, trainings (`version_N`: its latest checkpoint) and scripted controllers, without RLlib; `--swap_sides`, `--game_speed` for the window, `--deterministic` |
 | `run.sh` | `./run.sh <script> ...`: python in the conda environment, activated or not |
 | `tests/` | `pytest`, without the engine |

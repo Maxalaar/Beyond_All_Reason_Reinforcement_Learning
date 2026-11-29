@@ -14,7 +14,7 @@ the 1v1 run; checkpoints are scored on the training victories instead.
 
 Usage (from this repository root, with this package installed: pip install -e .):
     python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
-        --experimentation_configuration_file configurations/five_versus_five_passive_ppo.py
+        --experimentation_configuration_file configurations/legacy/five_versus_five_passive_ppo.py
 """
 
 import torch.nn as nn
