@@ -5,20 +5,18 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
 
 ## Conventions
 - Discuss with the user in French. Names in full, no acronyms in file, folder and identifier names.
-- Conda environment `Beyond_All_Reason_Reinforcement_Learning` (/media/SSD_1To/conda/envs/; cloned from
-  Maxalaar_Reinforcement_Learning's on 2026-10-22), where trainings run: this package, the environment and the library
-  installed with `pip install -e`; conda variable `TORCH_DISABLE_NATIVE_JIT=1` (NixOS, see the library's CLAUDE.md).
-  The library's own environment no longer has the Beyond All Reason packages (the user's rule: it knows no game).
+- Conda environment `Beyond_All_Reason_Reinforcement_Learning`, where trainings run: this package, the environment and
+  the library installed with `pip install -e` (see README.md). On NixOS only, the conda variable
+  `TORCH_DISABLE_NATIVE_JIT=1` (see the library's CLAUDE.md). The library's own environment has no Beyond All Reason
+  package (the user's rule: it knows no game).
 - Scripts run from this repository root (experiments/ is relative to the working directory); trainings use the
   scripts of Maxalaar_Reinforcement_Learning (`python ../Maxalaar_Reinforcement_Learning/scripts/...`).
 - Configuration files define a variable named like the file.
 
 ## Repositories (decided with the user, 2026-10-22)
-- Three repositories, one direction of dependency:
-  - Beyond_All_Reason_Environment (/media/SSD_1To/Programing_Projects/Python/Beyond_All_Reason_Environment): the game
-    only (scenarios, environment, engine); no reinforcement learning library;
-  - Maxalaar_Reinforcement_Learning (/media/SSD_1To/Programing_Projects/Python/Maxalaar_Reinforcement_Learning): the
-    generic library; knows no game;
+- Three repositories side by side in the same parent folder (../), one direction of dependency:
+  - Beyond_All_Reason_Environment: the game only (scenarios, environment, engine); no reinforcement learning library;
+  - Maxalaar_Reinforcement_Learning: the generic library; knows no game;
   - this one: depends on both. Game code goes to the environment, generic code to the library, the rest here.
 - The environment is named by class path (`environment_name` =
   "beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment"), registered by the
