@@ -252,14 +252,15 @@ def test_the_target_actor_is_a_delayed_copy_kept_from_the_env_runners():
     batch = {Columns.OBS: batch_of(space, 4)}
     with torch.no_grad():
         target = module.forward_target(batch)[TARGET_NETWORK_ACTION_DIST_INPUTS]
-        assert torch.equal(target, module.forward_train(batch)[Columns.ACTION_DIST_INPUTS])
+        # Close, not equal: the copy's computation can differ in the last bits (7e-8 on one machine, 0 on another).
+        assert torch.allclose(target, module.forward_train(batch)[Columns.ACTION_DIST_INPUTS])
         for parameter in module.parameters():
             if parameter.requires_grad:
                 parameter.add_(0.1)
         assert torch.equal(module.forward_target(batch)[TARGET_NETWORK_ACTION_DIST_INPUTS], target)
         [(main, copy)] = module.get_target_network_pairs()
         update_target_network(main_net=main, target_net=copy, tau=1.0)
-        assert torch.equal(
+        assert torch.allclose(
             module.forward_target(batch)[TARGET_NETWORK_ACTION_DIST_INPUTS],
             module.forward_train(batch)[Columns.ACTION_DIST_INPUTS],
         )
