@@ -233,3 +233,35 @@ def test_the_critic_can_have_its_observation_apart():
         assert torch.allclose(
             apart.compute_values({Columns.OBS: critic_batch}), whole.compute_values({Columns.OBS: batch})
         )
+
+
+def test_the_target_actor_is_a_delayed_copy_kept_from_the_env_runners():
+    # APPO: the learner makes a copy of the actor (make_target_networks), which RLlib updates from time to time.
+    from ray.rllib.core.learner.utils import update_target_network
+    from ray.rllib.core.rl_module.apis import TARGET_NETWORK_ACTION_DIST_INPUTS
+
+    module, space = small_module()
+    names = set(module.state_dict())
+    module.make_target_networks()
+    # The module's own parameters keep their names (checkpoints, ONNX); the copy is apart, under _target_actor, and
+    # leaves out the critic.
+    assert set(module.state_dict()) - names == {key for key in module.state_dict() if key.startswith("_target_actor.")}
+    assert not any("critic" in key for key in module.state_dict() if key.startswith("_target_actor."))
+    assert not any(parameter.requires_grad for parameter in module._target_actor.parameters())
+
+    batch = {Columns.OBS: batch_of(space, 4)}
+    with torch.no_grad():
+        target = module.forward_target(batch)[TARGET_NETWORK_ACTION_DIST_INPUTS]
+        assert torch.equal(target, module.forward_train(batch)[Columns.ACTION_DIST_INPUTS])
+        for parameter in module.parameters():
+            if parameter.requires_grad:
+                parameter.add_(0.1)
+        assert torch.equal(module.forward_target(batch)[TARGET_NETWORK_ACTION_DIST_INPUTS], target)
+        [(main, copy)] = module.get_target_network_pairs()
+        update_target_network(main_net=main, target_net=copy, tau=1.0)
+        assert torch.equal(
+            module.forward_target(batch)[TARGET_NETWORK_ACTION_DIST_INPUTS],
+            module.forward_train(batch)[Columns.ACTION_DIST_INPUTS],
+        )
+    # The weights sent to the env runners, whose modules have no copy.
+    assert set(module.get_state(inference_only=True)) == names
