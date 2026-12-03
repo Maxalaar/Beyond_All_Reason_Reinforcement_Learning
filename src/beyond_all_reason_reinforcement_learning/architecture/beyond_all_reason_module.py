@@ -64,7 +64,13 @@ from ray.rllib.core.distribution.torch.torch_distribution import (
     TorchMultiDistribution,
     TorchSquashedGaussian,
 )
-from ray.rllib.core.rl_module.apis import ValueFunctionAPI
+from ray.rllib.core.learner.utils import make_target_network
+from ray.rllib.core.rl_module.apis import (
+    TARGET_NETWORK_ACTION_DIST_INPUTS,
+    InferenceOnlyAPI,
+    TargetNetworkAPI,
+    ValueFunctionAPI,
+)
 from ray.rllib.core.rl_module.torch import TorchRLModule
 from ray.rllib.models.torch.torch_distributions import TorchDistribution
 from ray.rllib.utils.annotations import override
@@ -163,7 +169,7 @@ def action_distribution_class(action_space) -> type[TorchMultiDistribution]:
     return Distribution
 
 
-class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
+class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI, TargetNetworkAPI, InferenceOnlyAPI):
     @override(TorchRLModule)
     def get_inference_action_dist_cls(self) -> type[TorchDistribution]:
         return action_distribution_class(self.action_space)
@@ -280,55 +286,63 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
 
     # ── Encoding ──────────────────────────────────────────────────────────────────
 
-    def _queries(self, name: str, self_token: torch.Tensor) -> torch.Tensor:
+    def _queries(self, actor: nn.Module, name: str, self_token: torch.Tensor) -> torch.Tensor:
         """The K queries of one list kind, made from the unit's own token: (B, K, d_level2)."""
-        return getattr(self, f"actor_query_{name}")(self_token).reshape(
+        return getattr(actor, f"actor_query_{name}")(self_token).reshape(
             self_token.shape[0], self._queries_per_category, self._d_level2
         )
 
-    def _encode(self, obs: dict[str, torch.Tensor]) -> torch.Tensor:
-        """The actor's three levels: the unit's own token after attention, (B, d_level3)."""
+    def _encode(self, obs: dict[str, torch.Tensor], actor: nn.Module) -> torch.Tensor:
+        """The actor's three levels: the unit's own token after attention, (B, d_level3).
+
+        ``actor``: whose networks encode, the module itself or its target copy (_target_actor, APPO)."""
         device = next(self.parameters()).device
         obs = {key: value.to(device).float() for key, value in obs.items()}
         B: int = obs["actor_self_chassis"].shape[0]
 
         # Level 1: the unit itself
-        self_token = self.actor_entity_encoder(
+        self_token = actor.actor_entity_encoder(
             obs["actor_self_chassis"], obs["actor_self_state"], obs["actor_self_weapons"], obs["actor_self_weapon_mask"]
         )  # (B, d_level1)
 
         # Level 2: one token per alliance
-        ally = encode_alliance_lists(self.actor_entity_encoder, obs, "actor_ally_alliance", self._d_level1)
+        ally = encode_alliance_lists(actor.actor_entity_encoder, obs, "actor_ally_alliance", self._d_level1)
         tokens = [
-            self.actor_self_projection(self_token),
-            self.actor_ally_alliance_summary(
-                *ally, self._queries("ally_units", self_token), self._queries("ally_buildings", self_token)
+            actor.actor_self_projection(self_token),
+            actor.actor_ally_alliance_summary(
+                *ally,
+                self._queries(actor, "ally_units", self_token),
+                self._queries(actor, "ally_buildings", self_token),
             ),
         ]
         roles = [SELF, ALLY_ALLIANCE]
         padding = [torch.zeros(B, dtype=torch.bool, device=device)] * 2
-        enemy_unit_queries = self._queries("enemy_units", self_token)
-        enemy_building_queries = self._queries("enemy_buildings", self_token)
+        enemy_unit_queries = self._queries(actor, "enemy_units", self_token)
+        enemy_building_queries = self._queries(actor, "enemy_buildings", self_token)
         for m in range(1, self._number_of_enemy_alliances + 1):
-            enemy = encode_alliance_lists(self.actor_entity_encoder, obs, f"actor_enemy_alliance_{m}", self._d_level1)
-            tokens.append(self.actor_enemy_alliance_summary(*enemy, enemy_unit_queries, enemy_building_queries))
+            enemy = encode_alliance_lists(actor.actor_entity_encoder, obs, f"actor_enemy_alliance_{m}", self._d_level1)
+            tokens.append(actor.actor_enemy_alliance_summary(*enemy, enemy_unit_queries, enemy_building_queries))
             roles.append(ENEMY_ALLIANCE)
             padding.append(empty_slots(enemy[-1]))
-        tokens += [self.actor_context_projector(obs["context"]), self.actor_terrain_encoder(obs["terrain"])]
+        tokens += [actor.actor_context_projector(obs["context"]), actor.actor_terrain_encoder(obs["terrain"])]
         roles += [CONTEXT, TERRAIN]
         padding += [torch.zeros(B, dtype=torch.bool, device=device)] * 2
 
         # Level 3: t_self at position 0, read after attention
-        sequence = torch.stack(tokens, dim=1) + self.actor_role_embeddings[roles]  # (B, M + 4, d_level3)
-        attended = self.actor_global_transformer(sequence, src_key_padding_mask=torch.stack(padding, dim=1))
+        sequence = torch.stack(tokens, dim=1) + actor.actor_role_embeddings[roles]  # (B, M + 4, d_level3)
+        attended = actor.actor_global_transformer(sequence, src_key_padding_mask=torch.stack(padding, dim=1))
         return attended[:, 0]
 
     # ── RLlib interface ───────────────────────────────────────────────────────────
 
     @override(TorchRLModule)
     def _forward(self, batch: dict[str, Any], **kwargs) -> dict[str, Any]:
-        embedding = self._encode(batch[Columns.OBS])  # (B, d_level3)
-        raw_inputs = self.action_head(embedding)  # (B, action_output_dim)
+        return {Columns.ACTION_DIST_INPUTS: self._action_distribution_inputs(batch, self)}
+
+    def _action_distribution_inputs(self, batch: dict[str, Any], actor: nn.Module) -> torch.Tensor:
+        """The action distribution's inputs from ``actor``'s networks (the module's or its target copy's)."""
+        embedding = self._encode(batch[Columns.OBS], actor)  # (B, d_level3)
+        raw_inputs = actor.action_head(embedding)  # (B, action_output_dim)
 
         # The Dict action space {"command": Discrete(n), "target": Box(2,)} is serialised
         # alphabetically by RLlib → command logits first, then target parameters.
@@ -338,8 +352,38 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI):
         # Set forbidden commands to −∞ so the Categorical assigns them zero probability.
         command_mask = batch[Columns.OBS]["command_mask"].to(embedding.device).float()
         masked_logits = command_logits.masked_fill(command_mask == 0.0, float("-inf"))
+        return torch.cat([masked_logits, target_params], dim=-1)
 
-        return {Columns.ACTION_DIST_INPUTS: torch.cat([masked_logits, target_params], dim=-1)}
+    # ── Target network (APPO) ─────────────────────────────────────────────────────
+    # A delayed copy of the actor (every actor_* network and the action head; the critic has none), made by the
+    # learner only (make_target_networks): the env runners' modules have none, and get_non_inference_attributes keeps
+    # it out of the weights sent to them.
+
+    def _actor_networks(self) -> nn.Module:
+        """The actor's networks gathered in one container, under their own names (not registered in the module: the
+        names of its parameters do not change)."""
+        container = nn.Module()
+        for name, child in self.named_children():
+            if name.startswith("actor_") or name == "action_head":
+                container.add_module(name, child)
+        container.register_parameter("actor_role_embeddings", self.actor_role_embeddings)
+        return container
+
+    @override(TargetNetworkAPI)
+    def make_target_networks(self) -> None:
+        self._target_actor = make_target_network(self._actor_networks())
+
+    @override(TargetNetworkAPI)
+    def get_target_network_pairs(self) -> list[tuple[nn.Module, nn.Module]]:
+        return [(self._actor_networks(), self._target_actor)]
+
+    @override(TargetNetworkAPI)
+    def forward_target(self, batch: dict[str, Any], **kwargs) -> dict[str, Any]:
+        return {TARGET_NETWORK_ACTION_DIST_INPUTS: self._action_distribution_inputs(batch, self._target_actor)}
+
+    @override(InferenceOnlyAPI)
+    def get_non_inference_attributes(self) -> list[str]:
+        return ["_target_actor"]
 
     @override(ValueFunctionAPI)
     def compute_values(
