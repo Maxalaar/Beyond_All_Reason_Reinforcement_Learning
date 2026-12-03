@@ -61,6 +61,32 @@ per alliance and decision step since `terrain_once_per_alliance` (see CLAUDE.md)
 
 About 6 GB less, at the same time per iteration (~27 s). Its exported policy played 2 games from ONNX in the engine.
 
+## A larger machine: PPO and APPO (2026-12-02 to 2026-12-03)
+
+The same game on a machine of 40 threads (2 Xeon Silver 4114), 188 GB of RAM and a 24 GB GPU (Quadro P6000); short
+runs of a few minutes to size it, no long training recorded yet.
+
+- `combined_arms_commander_rear_spawn_self_play_ppo_large_machine`: PPO with 12 env runners, batches of 49152 agent
+  steps, minibatches of 2048 (the same 240 gradient steps per iteration): ~415 agent steps per second, an iteration of
+  ~107 s of which ~66 s of update, while the engines wait. 3 CPUs for the learner changed nothing: its work on CPU (the
+  advantages per alliance) is sequential Python. The environment's HangTimeout went from 60 to 600 s, as the engines
+  of cut games wait through the update. Measured before `terrain_once_per_alliance` was added to it (2026-12-03).
+- `combined_arms_commander_rear_spawn_self_play_appo`: APPO, sampling while learning, with the critic per alliance
+  (V-trace once per alliance, the importance ratio of an alliance the product of its units'). Agent steps sampled per
+  second, ~7 minutes each:
+
+| Setting | Agent steps per second | Threads used | RAM |
+|---|---|---|---|
+| 12 runners | 1000 | 30 of 40 | |
+| 16 runners | 1125 | 34 | |
+| 20 runners | 1020 | 36 (the runners' Python starves) | |
+| 12 runners, 2 games each | 1058 | 29 | 121 GB |
+| 12 runners, 2 games each, inference on GPU | 1137 | 27 | 129 GB |
+| 16 runners, inference on GPU (kept) | 1202 | 33 | 98 GB |
+
+  About 3 times PPO's rate. The sampling is the limit: each runner's Python takes a core beside its engine's ~1.1.
+  To watch: `group_rho_truncated_fraction` (an alliance's ratio is a product of up to 19) and the explained variance.
+
 ## Earlier experiments
 
 - **pawn_curriculum** (stages numbered from 1): 1v1 and 5v5 against Passive reach 90 % victories in ~30 min. 5v5

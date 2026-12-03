@@ -23,9 +23,10 @@ Where everything is: [documentation/project_map.md](documentation/project_map.md
   - `checkpoint_controller.py`: `Checkpoint(path)`, a team played by an exported policy (ONNX);
   - `victory_callback.py`: `VictoryCallback`, victory and defeat rates over the last 100 episodes of each env runner,
     and the victory rate against each number of opponents.
-- `configurations/`: the experiment in use, `combined_arms_commander_rear_spawn_self_play_ppo.py` (a commander and
+- `configurations/`: the experiments in use, `combined_arms_commander_rear_spawn_self_play_ppo.py` (a commander and
   combined arms per side, spawned at the rear of each half, in self-play; the game ends when a commander dies;
-  observation version 3). `environment_name` is the class path of `RayMultiAgentEnvironment`.
+  observation version 3), and the same game on a larger machine (40 threads, 188 GB, a 24 GB GPU):
+  `..._ppo_large_machine.py` (PPO) and `..._appo.py` (APPO with the critic per alliance). `environment_name` is the class path of `RayMultiAgentEnvironment`.
 - `monitoring/curves.py`: the Beyond All Reason curves of the monitoring page.
 - `scripts/play_games.py`: games between checkpoints, trainings and scripted controllers, without RLlib.
 - `run.sh`: runs a script in the conda environment, activated or not.

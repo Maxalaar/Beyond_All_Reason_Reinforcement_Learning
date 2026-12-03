@@ -1,6 +1,6 @@
 # Where things are
 
-Three repositories side by side in `/media/SSD_1To/Programing_Projects/Python/`, one direction of dependency: this one
+Three repositories side by side in the same parent folder, one direction of dependency: this one
 depends on the two others, which do not know each other.
 
 | Repository | Holds | Knows |
@@ -20,7 +20,7 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 | `src/.../architecture/` | `BeyondAllReasonModule` (`beyond_all_reason_module.py`), drawn in [architecture.pdf](architecture.pdf): `entity_encoder.py` (level 1), `alliance_summary.py` and `category_aggregation.py` (level 2), `terrain_encoder.py`, `centralized_critic.py` |
 | `src/.../checkpoint_controller.py` | `Checkpoint(path)`: a team played by an exported policy (`policy.onnx`, onnxruntime), with the observation version of its `policy.json` |
 | `src/.../victory_callback.py` | victory, defeat and draw rates (`victory_rate_full_window`: 0 until 100 episodes per env runner) |
-| `configurations/` | the experiment in use, defining a variable named like the file: `combined_arms_commander_rear_spawn_self_play_ppo.py` |
+| `configurations/` | the experiments in use, each defining a variable named like the file: `combined_arms_commander_rear_spawn_self_play_ppo.py` (the 31 GB machine), `..._ppo_large_machine.py` (the same PPO for 40 threads, 188 GB, a 24 GB GPU), `..._appo.py` (APPO with the critic per alliance, on the large machine) |
 | `monitoring/curves.py` | the Beyond All Reason curves of the monitoring page (a variable `curves`: name -> function of a result) |
 | `legacy/` | not versioned: `legacy/configurations` (the configurations not used anymore) and `legacy/experiments` (their results); see [experiments.md](experiments.md) |
 | `scripts/play_games.py` | games between checkpoints, trainings (`version_N`: its latest checkpoint) and scripted controllers, without RLlib; `--swap_sides`, `--game_speed` for the window, `--deterministic` |
@@ -37,7 +37,7 @@ Not versioned (in `.gitignore`).
 | Path | What |
 |---|---|
 | `start_training.sh` | starts the training and keeps it alive: stops it at 91 % RAM (`THRESHOLD`) or on an errored trial, then resumes from the last checkpoint with fresh engines; `TRAINING_PATH=.../version_N` resumes that one, `INITIALIZATION_CHECKPOINT_PATH` starts from given weights. Its cleanup kills **every** `spring-headless`: no evaluation while it restarts |
-| `reinforcement_learning/base/version_N/PPO_.../` | one training: `result.json` (one line per iteration), `checkpoint_NNNNNN/` (the 10 latest only), each with `policies/shared_policy/policy.onnx` + `policy.json` |
+| `reinforcement_learning/base/version_N/PPO_.../` (`APPO_...`) | one training: `result.json` (one line per iteration), `checkpoint_NNNNNN/` (the 10 latest only), each with `policies/shared_policy/policy.onnx` + `policy.json` |
 | `saved_checkpoints/` | copies kept for good: `version_N_checkpoint_NNNNNN_iteration_I` |
 | `evaluations/` | logs of `play_games.py` |
 | `logs/training_<start>_attempt_<n>.log` | the training's output, one file per resume |
@@ -58,7 +58,7 @@ Not versioned (in `.gitignore`).
 | `Beyond_All_Reason_Environment/scripts/` | `download_game_data.py` (engine, game, maps into `game_data/`), `run.py` (scripted games, replays) |
 | `Beyond_All_Reason_Environment/tests/data/observation_version_3.npz` | freezes observation version 3 |
 | `Maxalaar_Reinforcement_Learning/scripts/` | `reinforcement_learning_training.py`, `continue_reinforcement_learning_training.py`, `curriculum_training.py`, `display_episodes.py`, `export_policies.py` |
-| `Maxalaar_Reinforcement_Learning/src/maxalaar_reinforcement_learning/group_critic/` | the critic per group: `GroupAdvantageEstimation`, `GroupCriticLearner` (`configuration.group_critic = True`); `group_observation.py`: keys stored once per group (`configuration.group_observation_key_spaces`) |
+| `Maxalaar_Reinforcement_Learning/src/maxalaar_reinforcement_learning/group_critic/` | the critic per group: `GroupAdvantageEstimation`, `GroupCriticLearner` (`configuration.group_critic = True`, PPO); `GroupCriticAPPOLearner`, `group_vtrace.py`, `group_trajectory_columns.py` (APPO: V-trace once per group, `group_importance_ratio`); `group_observation.py`: keys stored once per group (`configuration.group_observation_key_spaces`, PPO only) |
 | `Maxalaar_Reinforcement_Learning/scripts/monitoring.py` | every training of `experiments/` on one page (Trackio, conda environment `Trackio_Interface`, data in `experiments/trackio/`): one project per folder, one run per training version; sections learning, episode, performance, then the project's `monitoring/curves.py` |
 | `.../export/policy_export.py` | `policy.onnx` + `policy.json` at each checkpoint (`export_policies_at_checkpoint`) |
 

@@ -60,7 +60,12 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   terrain shared), each enemy alliance in its own lists (maximum_enemy_alliances slots), is_vital, the counts of every
   list taken before truncation, the critic seen from no unit. The module reads version 3 only: the configurations in
   version 1 or 2 are in legacy/configurations (not versioned since 2026-11-29, with their results in
-  legacy/experiments); configurations/ holds only the one in use.
+  legacy/experiments); configurations/ holds only the ones in use (the rear-spawn self-play: PPO, and since 2026-12-03
+  PPO and APPO for the 40-thread machine).
+- APPO (2026-12-03): BeyondAllReasonModule has a target network (_target_actor, a copy of the actor made by the learner
+  only, out of the weights sent to the env runners; the parameters keep their names). With the critic per alliance,
+  the critic reads the units' observations: no critic_observation_once_per_alliance, hence no terrain_once_per_alliance
+  (the library refuses group_observation_key_spaces with APPO).
 - Critic per alliance (2026-11-28): Maxalaar_Reinforcement_Learning's group_critic (configuration.group_critic = True)
   computes the critic and GAE once per alliance and time step from the infos critic_group and critic_time;
   env_config["terminate_dead_agents"] ends a unit at its death (allows "truncate_episodes");
