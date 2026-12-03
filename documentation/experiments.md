@@ -97,7 +97,14 @@ runs of a few minutes to size it, no long training recorded yet.
   advantages, each batch learned from twice. ~10 s and ~13 k agent steps per iteration (~1300 per second, as
   version_0). A profile of one env runner (py-spy, 60 s): 50 % waiting for the engine, 36 % `encode_observation`, 4 %
   the network, ~10 % the rest of RLlib. Its learner waited for batches ~70 % of the time: the configuration now learns
-  from each batch 4 times, for the next training.
+  from each batch 4 times, for the next training. At 00:36 its 16 engines segfaulted (an engine check from a worktree
+  linked to game_data reinstalled libSkirmishAI.so under them), resumed from checkpoint_000004 (iteration 300); stopped
+  by the user at iteration 328 (2026-12-04 00:43, 4.1 M agent steps, explained variance still about 0, victory rate
+  ~50 %, no team ahead), to train again with the faster observation encoding.
+- The observation encoding by tables (Beyond_All_Reason_Environment, 2026-12-04, `encode_observations`): each
+  decision's units in arrays, chassis and weapons once per unit type, the critic's lists once per alliance; the same
+  observations value for value (versions 1, 2, 3, against the former encoding kept in the tests). On 38 units with this
+  configuration, 268 ms → 29 ms per decision (the machine busy with the training); 17 ms on average in real games.
 
 ## Earlier experiments
 
