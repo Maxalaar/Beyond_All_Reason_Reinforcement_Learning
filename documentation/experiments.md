@@ -86,6 +86,13 @@ runs of a few minutes to size it, no long training recorded yet.
 
   About 3 times PPO's rate. The sampling is the limit: each runner's Python takes a core beside its engine's ~1.1.
   To watch: `group_rho_truncated_fraction` (an alliance's ratio is a product of up to 19) and the explained variance.
+- APPO version_0 (2026-12-03, 4 h, 1421 iterations, 18.8 M agent steps, ~1300 per second): technically healthy (16
+  runners throughout, explained variance 0.99, |log rho| ~0.15) but degenerate. From ~1.3 h, team 0 won ~95 % of its
+  games (49 % before): both commanders went to the same corner of the map, (0.07, 0.98), the rear of team 0's half,
+  whatever their side or start; the other units' targets stayed varied. No PPO training ever did this. Its critic read
+  the units' observations and its advantages were not standardized: the critic per alliance was then made one
+  pipeline for PPO and APPO (the same critic table, keys once per alliance, standardization), before training APPO
+  again.
 
 ## Earlier experiments
 
