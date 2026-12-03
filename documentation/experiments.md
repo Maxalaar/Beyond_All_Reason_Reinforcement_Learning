@@ -93,6 +93,11 @@ runs of a few minutes to size it, no long training recorded yet.
   the units' observations and its advantages were not standardized: the critic per alliance was then made one
   pipeline for PPO and APPO (the same critic table, keys once per alliance, standardization), before training APPO
   again.
+- APPO version_1 (from 2026-12-03 23:43): the common pipeline, critic and terrain once per alliance, standardized
+  advantages, each batch learned from twice. ~10 s and ~13 k agent steps per iteration (~1300 per second, as
+  version_0). A profile of one env runner (py-spy, 60 s): 50 % waiting for the engine, 36 % `encode_observation`, 4 %
+  the network, ~10 % the rest of RLlib. Its learner waited for batches ~70 % of the time: the configuration now learns
+  from each batch 4 times, for the next training.
 
 ## Earlier experiments
 

@@ -135,10 +135,13 @@ configuration.group_critic = True
 configuration.group_observation_key_spaces = group_observation_key_spaces(environment_configuration)
 configuration.group_critic_standardize_advantages = True
 configuration.group_importance_ratio = "product"
-# Each batch learned from twice, from a buffer of 8; the target network follows every 2 * 8 * 2 batches.
+# Each batch learned from 4 times, from a buffer of 8; the target network follows every 2 * 8 * 4 batches (about as
+# often in time as with 2). Version_1 used 2: its learner waited for batches ~70 % of the time (GPU at 20-37 %), so
+# twice the gradient steps cost no sampling; watch the importance ratios (group_absolute_log_rho_mean), which grow
+# as a batch is learned from longer after it was sampled.
 configuration.use_circular_buffer = True
 configuration.circular_buffer_number_batches = 8
-configuration.circular_buffer_iterations_per_batch = 2
+configuration.circular_buffer_iterations_per_batch = 4
 configuration.target_network_update_frequency = 2
 configuration.tau = 1.0
 # Fragments of 1024 agent steps (~27 time steps of 38 units) per env runner, batches of 4096: an update every ~4 s of
