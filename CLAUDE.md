@@ -83,7 +83,16 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
 ## Running trainings
 - Never start a real training before the user says so; once started, check it every 3 hours (state, restarts,
   metrics, RAM, checkpoint), a short report in French.
-- Memory (31 GB, no swap): a training takes ~19-24 GB, the desktop 7-10 GB. start_training.sh stops at 91 % and
-  resumes; Ray kills workers at 95 %: a game window beside a training is enough (2026-11-29). Its cleanup kills every
-  spring-headless: no evaluation while it restarts. Unexplained: +0.25 GB/h outside the engines (2026-11-29).
-- The trainings keep their 10 latest checkpoints: copy the ones to keep into saved_checkpoints/.
+- Memory (31 GB, no swap): a training takes ~19-24 GB, the desktop 7-10 GB; a game window beside a training is enough
+  to saturate it (2026-11-29). Unexplained: +0.25 GB/h outside the engines (2026-11-29).
+- Restarts, without a supervisor (decided with the user, 2026-12-04; start_training.sh removed): only the library's two
+  scripts are launched. The configuration sets Ray's own options: ray_memory_usage_threshold (0.91: Ray's memory
+  monitor kills a worker), maximum_trial_failures (Tune's max_failures: resumes the trial from its last checkpoint,
+  fixed when a training starts); RLlib restarts a dead environment runner by default; the engines die with their
+  environment runner (setpriv --pdeathsig). Not yet seen in a real training. The failures are in the trial's
+  error.txt, the memory in result.json (perf/ram_util_percent, the monitoring's performance/memory_used_percent).
+- Everything of a training is in its folder version_N (decided with the user, 2026-12-04): RLlib's trial, logs/ (the
+  archives of start_training.sh, up to version_4), evaluations/ (play_games.py runs on its checkpoints, redirected
+  there by hand), saved_checkpoints/ (copies kept for good). The configurations in use keep every checkpoint
+  (number_checkpoint_to_keep = None); version_0 to version_2 kept only their 10 latest. No curriculum in this
+  repository anymore (the library keeps it).

@@ -161,9 +161,13 @@ class CheckpointPlayers:
         return actions
 
 
+# The checkpoints of a training kept for good, beside its trials: version_N/saved_checkpoints/.
+SAVED_CHECKPOINTS = "saved_checkpoints"
+
+
 def team_controller(team: str) -> Controller:
     """The controller named ``team``: a scripted one of beyond_all_reason_environment.controllers, a checkpoint, or a
-    training (its folder version_N), for its latest checkpoint."""
+    training (its folder version_N), for the latest checkpoint of its trials (not of its saved_checkpoints/)."""
     scripted = getattr(controllers, team, None)
     if isinstance(scripted, type) and issubclass(scripted, Controller):
         if scripted is Agent:
@@ -172,7 +176,10 @@ def team_controller(team: str) -> Controller:
     path = Path(team)
     if (path / CHECKPOINT_FILE).exists():
         return Checkpoint(path)
-    checkpoints = sorted(path.glob("*/checkpoint_*"), key=lambda checkpoint: checkpoint.name)
+    checkpoints = sorted(
+        (checkpoint for checkpoint in path.glob("*/checkpoint_*") if checkpoint.parent.name != SAVED_CHECKPOINTS),
+        key=lambda checkpoint: checkpoint.name,
+    )
     if not checkpoints:
         raise ValueError(
             f"{team} is neither a controller of beyond_all_reason_environment nor a checkpoint or training"

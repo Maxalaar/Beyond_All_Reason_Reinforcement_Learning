@@ -2,7 +2,8 @@
 
 Every training, oldest first, with what it taught. The folders are in `experiments/<configuration>/`, those of the configurations not used anymore in
 `legacy/experiments/` with their configurations in `legacy/configurations/` (not versioned; see
-[project_map.md](project_map.md)); the evaluations are `scripts/play_games.py` runs, their logs in `evaluations/`.
+[project_map.md](project_map.md)); the evaluations are `scripts/play_games.py` runs, their logs in the `evaluations/`
+of the training evaluated (`reinforcement_learning/base/version_N/evaluations/`).
 In self-play, the victory rate a training logs (~50 %) says nothing of its level: only games against a script or
 another checkpoint do.
 
@@ -23,7 +24,7 @@ their half; the game ends when a commander dies.
 
 Observation version 3 and the alliance architecture (pages 1 to 5 of [architecture.pdf](architecture.pdf)),
 `group_critic`, `terminate_dead_agents`, `critic_observation_once_per_alliance`, `batch_mode` `"truncate_episodes"`.
-Stopped by the user at iteration 1506 (checkpoint_000300, kept in `saved_checkpoints/`).
+Stopped by the user at iteration 1506 (checkpoint_000300, kept in `version_4/saved_checkpoints/`).
 
 - The critic stayed healthy throughout: explained variance 0.95 to 0.98 (minimum 0.89), no NaN.
 - Entropy: 1.57 → -1.47 (iteration 315) → -5.1 (715) → -7.4 (1010), then stable between -6.1 and -7.6.
@@ -35,12 +36,12 @@ Stopped by the user at iteration 1506 (checkpoint_000300, kept in `saved_checkpo
   env runners, object store) +0.25 GB/h, reset only by a resume: a memory stop every ~10 hours.
 - Against version_1 (iteration 984), 3 games in the window: 1 victory, 2 draws, 92 decisions per game.
 - Against version_1 (iteration 984), 200 games without window, 100 on each side (2026-11-29,
-  `evaluations/evaluation_version_4_against_version_1_2026-11-29.log`): **24.5 % victories, 26.5 % defeats, 49 %
+  `version_4/evaluations/against_version_1_iteration_984_2026-11-29.log`): **24.5 % victories, 26.5 % defeats, 49 %
   draws**, 84 decisions per game (27/24/49 % on team 0, 22/29/49 % on team 1). As strong as version_1, no more: half
   the games end at the time limit, where version_1 against version_0 drew 20 %. The draws seen in its self-play (12 %)
   are worse against another policy.
 - Against AttackNearest, 200 games, 100 on each side (2026-11-29,
-  `evaluations/evaluation_version_4_against_attack_nearest_2026-11-29.log`): **76.5 % victories, 23.5 % defeats, no
+  `version_4/evaluations/against_attack_nearest_2026-11-29.log`): **76.5 % victories, 23.5 % defeats, no
   draw**, 33 decisions per game (80 % on team 0, 73 % on team 1). The level of versions 0, 1 and 3 (74.5 to 75.8 %):
   the draws come only against a policy, which does not rush in as the script does.
 
@@ -114,8 +115,9 @@ runs of a few minutes to size it, no long training recorded yet.
   kept their episodes (~65 kB per agent step): `play_games.py` plays without RLlib for that.
 - Batch size: count in agent steps (`count_steps_by` `"agent_steps"`), else it varies with the deaths and episode
   lengths until the GPU (8 GB) runs out.
-- The training scripts exit with 0 even when the trial errored: `start_training.sh` looks for "Number of errored
-  trials" in the log.
+- The training scripts exit with 0 even when the trial errored: `start_training.sh` looked for "Number of errored
+  trials" in the log. Since 2026-12-04, Tune resumes the trial itself (`maximum_trial_failures`) and Ray's memory
+  monitor stops at 91 % (`ray_memory_usage_threshold`): no supervisor anymore.
 - A team wins or loses together, its dead units too (since 2026-11-05): before, a unit of a losing side was better off
   dead. With `complete_episodes`, a dead unit stays waiting until the end; with `terminate_dead_agents` (critic per
   alliance) it ends at its death and gets its alliance's advantage.

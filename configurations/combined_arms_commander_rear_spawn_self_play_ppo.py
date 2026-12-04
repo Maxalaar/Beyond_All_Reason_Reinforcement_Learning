@@ -44,12 +44,14 @@ the end of version_0). The self-play victory rate says nothing of the level: eva
 at iteration 1270: 75.8 % of 817 games) with scripts/play_games.py. No stopping criterion: stopped by
 hand.
 
-Usage (from this repository root): experiments/combined_arms_commander_rear_spawn_self_play_ppo/start_training.sh
-(a new version from scratch; stops and resumes for the RAM; TRAINING_PATH=<version_N> resumes that version,
-INITIALIZATION_CHECKPOINT_PATH=<checkpoint> starts from those weights), or
+Usage (from this repository root): a new version, from scratch or from given weights,
     python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
         --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
         [--initialization_checkpoint_path <checkpoint>]
+or the resume of a version:
+    python ../Maxalaar_Reinforcement_Learning/scripts/continue_reinforcement_learning_training.py \
+        --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
+        --reinforcement_learning_path experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
 """
 
 import torch.nn as nn
@@ -140,6 +142,10 @@ configuration.architecture_configuration = {
 
 # ── Ray: an object store of 3 GB (/dev/shm); Ray's default, 30 % of the RAM, let it grow +0.5 GB/hour ────────
 combined_arms_commander_rear_spawn_self_play_ppo.ray_object_store_memory = 3 * 1024**3
+# Ray's memory monitor kills a worker beyond 91 % of the machine's memory (the desktop included; Ray's default 95 %
+# let the machine saturate): RLlib restarts a killed environment runner (its engines die with it), Tune resumes a
+# killed trial from its last checkpoint (maximum_trial_failures). The engines leak ~0.25 GB/h.
+combined_arms_commander_rear_spawn_self_play_ppo.ray_memory_usage_threshold = 0.91
 
 # ── Multi-agent: 38 agents per episode (19 per side), shared policy ───────────────────────────
 configuration.is_multi_agents = True
@@ -198,8 +204,11 @@ configuration.callback = VictoryCallback
 configuration.stopping_criterion = None
 
 # ── Checkpoints: all of them since version_3 (11 MB each; version_2 kept the 10 latest) ─────────
-# Every 5 iterations: a restart for the RAM (start_training.sh) loses at most 5.
+# Every 5 iterations: a restart for the RAM loses at most 5.
 configuration.checkpoint_frequency = 5
+# Tune resumes the trial from its last checkpoint after a failure (a worker killed for the memory, an engine lost),
+# up to 100 times over the whole training.
+configuration.maximum_trial_failures = 100
 # Each checkpoint with its policy exported to ONNX, playable whatever the code becomes (Checkpoint).
 configuration.export_policies_at_checkpoint = True
 configuration.number_checkpoint_to_keep = None

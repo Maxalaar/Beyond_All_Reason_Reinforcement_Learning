@@ -7,7 +7,7 @@ and the environment of [Beyond_All_Reason_Environment](https://github.com/Maxala
 | Repository | Role |
 |---|---|
 | Beyond_All_Reason_Environment | the game as an environment, without any reinforcement learning library |
-| Maxalaar_Reinforcement_Learning | generic training, curriculum, evaluation and export; knows no game |
+| Maxalaar_Reinforcement_Learning | generic training, evaluation and export; knows no game |
 | **this one** | what joins them: RLlib adapter, network, victory metric, experiments |
 
 ## Contents
@@ -31,7 +31,8 @@ Where everything is: [documentation/project_map.md](documentation/project_map.md
 - `scripts/play_games.py`: games between checkpoints, trainings and scripted controllers, without RLlib.
 - `run.sh`: runs a script in the conda environment, activated or not.
 - `documentation/`: the project map, the experiments, the architecture.
-- `experiments/`: the results (checkpoints, logs, evaluations) of the experiments in use, not versioned.
+- `experiments/`: the results of the experiments in use, not versioned: each training's folder `version_N` holds its
+  checkpoints, logs and evaluations.
 - `legacy/`: what is not used anymore, not versioned: `legacy/configurations` (the Pawn curriculum and its stages,
   1 against 1, 5 against 5, combined arms against AttackNearest, the first self-plays, in observation versions 1 and 2)
   and `legacy/experiments` (their results). See [documentation/experiments.md](documentation/experiments.md).
@@ -56,13 +57,15 @@ From this repository root, with the scripts of Maxalaar_Reinforcement_Learning. 
 them in the conda environment without activating it (`./run.sh scripts/play_games.py ...`).
 
 ```bash
-# Train the current experiment, kept alive by its supervisor (restarts it from its checkpoint after a memory stop);
-# TRAINING_PATH=experiments/.../version_N resumes that version instead of starting a new one
-bash experiments/combined_arms_commander_rear_spawn_self_play_ppo/start_training.sh
-
-# One training without the supervisor
+# Train the current experiment: a new version_N (Ray kills a worker beyond ray_memory_usage_threshold, Tune resumes
+# the trial from its last checkpoint: maximum_trial_failures, both in the configuration)
 python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py
+
+# Resume a version
+python ../Maxalaar_Reinforcement_Learning/scripts/continue_reinforcement_learning_training.py \
+    --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
+    --reinforcement_learning_path experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
 
 # Games between teams: each one a checkpoint, a training (its latest checkpoint) or a scripted controller;
 # --game_speed 2 shows them in the game window, --swap_sides plays half of them on each side

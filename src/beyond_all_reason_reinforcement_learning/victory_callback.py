@@ -22,9 +22,8 @@ class VictoryCallback(DefaultCallbacks):
     stopping criterion on it would judge ~40 episodes only.
 
     Stopping criteria go on env_runners/victory_rate_full_window: the victory rate once WINDOW episodes are seen, 0
-    before. On victory_rate, a lucky start stopped stages after ~15 episodes (5 per environment runner) in
-    2026-10-23's curriculum; Tune's stopping dictionary stops when any of its keys is reached, so it cannot also ask
-    for a number of episodes.
+    before. On victory_rate, a lucky start stopped trainings after ~15 episodes (5 per environment runner); Tune's
+    stopping dictionary stops when any of its keys is reached, so it cannot also ask for a number of episodes.
     """
 
     def __init__(self):

@@ -97,6 +97,10 @@ configuration.architecture_configuration = {
 
 # ── Ray: an object store of 16 GB (/dev/shm, 95 GB here) ─────────────────────────────────────────
 combined_arms_commander_rear_spawn_self_play_appo.ray_object_store_memory = 16 * 1024**3
+# Ray's memory monitor kills a worker beyond 91 % of the machine's memory (the desktop included; Ray's default 95 %
+# let the machine saturate): RLlib restarts a killed environment runner (its engines die with it), Tune resumes a
+# killed trial from its last checkpoint (maximum_trial_failures). The engines leak ~0.25 GB/h.
+combined_arms_commander_rear_spawn_self_play_appo.ray_memory_usage_threshold = 0.91
 
 # ── Multi-agent: 38 agents per episode (19 per side), shared policy ───────────────────────────
 configuration.is_multi_agents = True
@@ -164,6 +168,9 @@ configuration.stopping_criterion = None
 # ── Checkpoints ───────────────────────────────────────────────────────────────
 # An APPO iteration lasts ~10 s (RLlib's min_time_s_per_iteration): every 60 iterations, ~10 minutes.
 configuration.checkpoint_frequency = 60
+# Tune resumes the trial from its last checkpoint after a failure (a worker killed for the memory, an engine lost),
+# up to 100 times over the whole training.
+configuration.maximum_trial_failures = 100
 configuration.export_policies_at_checkpoint = True
 configuration.number_checkpoint_to_keep = None
 configuration.checkpoint_score_attribute = None
