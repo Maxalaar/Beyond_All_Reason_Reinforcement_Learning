@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "Agents trained on Beyond All Reason with Maxalaar_Reinforcement_Learning (Ray RLlib)"
 requires-python = ">=3.11"
 dependencies = [
-    "beyond-all-reason-environment @ git+https://github.com/Maxalaar/Beyond_All_Reason_Environment.git",
-    "maxalaar-reinforcement-learning @ git+https://github.com/Maxalaar/Maxalaar_Reinforcement_Learning.git",
+    # By name, not by git URL: the two repositories are cloned side by side and installed in the same pip command
+    # (pip install -e Beyond_All_Reason_Environment -e Maxalaar_Reinforcement_Learning -e this one, see README);
+    # a git URL here made pip refuse the local editable copies.
+    "beyond-all-reason-environment",
+    "maxalaar-reinforcement-learning",
     "ray[rllib]==2.54.0",
     "torch",
 ]

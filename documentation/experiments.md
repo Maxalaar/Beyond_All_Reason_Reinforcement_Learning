@@ -87,6 +87,25 @@ runs of a few minutes to size it, no long training recorded yet.
 
   About 3 times PPO's rate. The sampling is the limit: each runner's Python takes a core beside its engine's ~1.1.
   To watch: `group_rho_truncated_fraction` (an alliance's ratio is a product of up to 19) and the explained variance.
+- APPO version_0 (2026-12-03, 4 h, 1421 iterations, 18.8 M agent steps, ~1300 per second): technically healthy (16
+  runners throughout, explained variance 0.99, |log rho| ~0.15) but degenerate. From ~1.3 h, team 0 won ~95 % of its
+  games (49 % before): both commanders went to the same corner of the map, (0.07, 0.98), the rear of team 0's half,
+  whatever their side or start; the other units' targets stayed varied. No PPO training ever did this. Its critic read
+  the units' observations and its advantages were not standardized: the critic per alliance was then made one
+  pipeline for PPO and APPO (the same critic table, keys once per alliance, standardization), before training APPO
+  again.
+- APPO version_1 (from 2026-12-03 23:43): the common pipeline, critic and terrain once per alliance, standardized
+  advantages, each batch learned from twice. ~10 s and ~13 k agent steps per iteration (~1300 per second, as
+  version_0). A profile of one env runner (py-spy, 60 s): 50 % waiting for the engine, 36 % `encode_observation`, 4 %
+  the network, ~10 % the rest of RLlib. Its learner waited for batches ~70 % of the time: the configuration now learns
+  from each batch 4 times, for the next training. At 00:36 its 16 engines segfaulted (an engine check from a worktree
+  linked to game_data reinstalled libSkirmishAI.so under them), resumed from checkpoint_000004 (iteration 300); stopped
+  by the user at iteration 328 (2026-12-04 00:43, 4.1 M agent steps, explained variance still about 0, victory rate
+  ~50 %, no team ahead), to train again with the faster observation encoding.
+- The observation encoding by tables (Beyond_All_Reason_Environment, 2026-12-04, `encode_observations`): each
+  decision's units in arrays, chassis and weapons once per unit type, the critic's lists once per alliance; the same
+  observations value for value (versions 1, 2, 3, against the former encoding kept in the tests). On 38 units with this
+  configuration, 268 ms → 29 ms per decision (the machine busy with the training); 17 ms on average in real games.
 
 ## Earlier experiments
 

@@ -6,15 +6,16 @@ Why: with PPO, sampling and learning take turns: the engines wait through the up
 (RLlib's asynchronous PPO, IMPACT) samples while it learns, on episodes a few updates old: V-trace corrects their
 delay, its aggregator actors turn the episodes into batches apart from the learner.
 
-The critic per alliance with APPO (Maxalaar_Reinforcement_Learning, group_critic/group_critic_appo_learner.py):
-V-trace runs once per alliance and time step, an alliance's importance ratio is its joint action's (the product of its
-units' ratios), each unit gets its alliance's advantage, a dead unit too (terminate_dead_agents). Differences with the
-PPO training:
-- the critic reads the units' observations: no critic_observation_once_per_alliance (not supported with APPO; it saved
-  ~7 % only);
-- no lambda (V-trace's traces are the truncated ratios), no advantage standardization, no epochs: each batch is used
+The critic per alliance, the same pipeline as PPO's (Maxalaar_Reinforcement_Learning, group_critic/, since
+2026-12-03): the same environment options (terminate_dead_agents, the critic's observation and the terrain once per
+alliance), the same critic table, the advantages standardized as PPO's. V-trace runs once per alliance and time step,
+an alliance's importance ratio is its joint action's (the product of its units' ratios), each unit gets its alliance's
+advantage, a dead unit too. Differences with the PPO training:
+- no lambda (V-trace's traces are the truncated ratios), no epochs: each batch is used
   circular_buffer_iterations_per_batch times;
 - the module has a target network (a delayed copy of the actor, the policy V-trace corrects towards).
+version_0 (2026-12-03, before the common pipeline: the critic on the units' observations, no standardization) ended
+with both commanders sent to one corner of the map whatever their side, team 0 winning 95 % of its games.
 What to watch, besides PPO's: learners/shared_policy/group_rho_truncated_fraction (the ratios V-trace truncates: an
 alliance's is a product of up to 19 ratios) and vf_explained_var.
 
@@ -36,6 +37,10 @@ from beyond_all_reason_environment.scenarios import combined_arms_commander_aren
 from maxalaar_reinforcement_learning.configuration.experimentation_configuration import ExperimentationConfiguration
 
 from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_module import BeyondAllReasonModule
+from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import (
+    critic_observation_space,
+    group_observation_key_spaces,
+)
 from beyond_all_reason_reinforcement_learning.victory_callback import VictoryCallback
 
 environment_configuration = ReinforcementLearningEnvironmentConfiguration(
@@ -50,8 +55,13 @@ combined_arms_commander_rear_spawn_self_play_appo = ExperimentationConfiguration
     environment_name="beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment",
     environment_configuration={
         "configuration": environment_configuration,
-        # The critic per alliance: a dead unit ends at once, its last action getting its alliance's advantage.
+        # The critic per alliance, as the PPO training: a dead unit ends at once, its last action getting its
+        # alliance's advantage; the critic's observation once per alliance, out of the units' observations.
         "terminate_dead_agents": True,
+        "critic_observation_once_per_alliance": True,
+        # The terrain once per alliance too: stored in the critic's observation only, put back for the policy by the
+        # library (configuration.group_observation_key_spaces).
+        "terrain_once_per_alliance": True,
     },
 )
 
@@ -59,7 +69,7 @@ combined_arms_commander_rear_spawn_self_play_appo = ExperimentationConfiguration
 configuration = combined_arms_commander_rear_spawn_self_play_appo.reinforcement_learning_configuration
 configuration.algorithm_name = "APPO"
 
-# ── Architecture: as the PPO training, the critic reading the units' observations ──────────────────
+# ── Architecture: as the PPO training ─────────────────────────────────────────────
 configuration.architecture = BeyondAllReasonModule
 configuration.architecture_configuration = {
     # Actor
@@ -93,6 +103,8 @@ configuration.architecture_configuration = {
     "critic_global_feedforward_size": 128,
     "critic_context_projector_hidden_sizes": [],
     "critic_terrain_cnn_channels": [16, 32, 32],
+    # The critic's observation, apart from the units' (critic_observation_once_per_alliance).
+    "critic_observation_space": critic_observation_space(environment_configuration),
 }
 
 # ── Ray: an object store of 16 GB (/dev/shm, 95 GB here) ─────────────────────────────────────────
@@ -123,11 +135,17 @@ configuration.entropy_coefficient = 0.001
 # RLlib's APPO default; the value loss is 0.5 * (V - vs)², as RLlib's.
 configuration.value_function_loss_coefficient = 0.5
 configuration.group_critic = True
+# The keys the environment leaves to the critic's observation of the alliance (terrain_once_per_alliance).
+configuration.group_observation_key_spaces = group_observation_key_spaces(environment_configuration)
+configuration.group_critic_standardize_advantages = True
 configuration.group_importance_ratio = "product"
-# Each batch learned from twice, from a buffer of 8; the target network follows every 2 * 8 * 2 batches.
+# Each batch learned from 4 times, from a buffer of 8; the target network follows every 2 * 8 * 4 batches (about as
+# often in time as with 2). Version_1 used 2: its learner waited for batches ~70 % of the time (GPU at 20-37 %), so
+# twice the gradient steps cost no sampling; watch the importance ratios (group_absolute_log_rho_mean), which grow
+# as a batch is learned from longer after it was sampled.
 configuration.use_circular_buffer = True
 configuration.circular_buffer_number_batches = 8
-configuration.circular_buffer_iterations_per_batch = 2
+configuration.circular_buffer_iterations_per_batch = 4
 configuration.target_network_update_frequency = 2
 configuration.tau = 1.0
 # Fragments of 1024 agent steps (~27 time steps of 38 units) per env runner, batches of 4096: an update every ~4 s of
@@ -140,7 +158,7 @@ configuration.sample_timeout_s = 180
 
 # ── Resources ─────────────────────────────────────────────────────────────────
 # Measured on this machine (40 threads = 20 cores, 188 GB, a 24 GB GPU), ~7 minutes each, 2026-12-03, in agent steps
-# sampled per second (PPO, 12 runners: ~415):
+# sampled per second (PPO, 12 runners: ~415), before the terrain and the critic's observation once per alliance:
 #     12 runners                                     1000   (30 of 40 threads)
 #     16 runners                                     1125   (34)
 #     20 runners                                     1020   (36: the runners' Python starves)
