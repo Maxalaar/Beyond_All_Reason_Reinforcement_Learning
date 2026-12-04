@@ -30,7 +30,9 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 | `videos/` | the recordings of `play_games.py` (`"video": true`) |
 | `CLAUDE.md` | conventions and decisions, for Claude Code |
 
-## An experiment's folder: `experiments/<configuration name>/` (`legacy/experiments/` for the old ones)
+## An experiment's folder: `experiments/<machine>/<configuration name>/` (`legacy/experiments/` for the old ones)
+
+The machine: its host name in lower case (`marrvin`, `ultralisk`); another machine's folder comes from Hugging Face.
 
 Not versioned (in `.gitignore`).
 
@@ -54,7 +56,7 @@ Not versioned (in `.gitignore`).
 | `Beyond_All_Reason_Environment/tests/data/observation_version_3.npz` | freezes observation version 3 |
 | `Maxalaar_Reinforcement_Learning/scripts/` | `reinforcement_learning_training.py`, `continue_reinforcement_learning_training.py`, `display_episodes.py`, `export_policies.py` |
 | `Maxalaar_Reinforcement_Learning/src/maxalaar_reinforcement_learning/group_critic/` | the critic per group (`configuration.group_critic = True`), one pipeline for PPO and APPO: `group_critic_algorithms.py` (`GroupCriticPPO`, `GroupCriticAPPO`), `group_critic_table.py` (`GroupCriticTable`: the trajectories and the critic table), `group_observation.py` (keys stored once per group, `configuration.group_observation_key_spaces`), then `GroupAdvantageEstimation` + `GroupCriticLearner` (PPO, GAE) or `GroupCriticAPPOLearner` (APPO, V-trace, `group_importance_ratio`), the estimators in `group_estimators.py` |
-| `Maxalaar_Reinforcement_Learning/scripts/synchronize_experiments.py` | `experiments/` shared between machines through a private Hugging Face dataset (`<account>/<project folder>_experiments`): result.json, progress.csv, error.txt, params.json, *.yaml, `checkpoint_*/policies/`, `evaluations/`; three-way, a file changed on both sides is left and reported; Hugging Face keeps the policies of the checkpoints Tune deletes |
+| `Maxalaar_Reinforcement_Learning/scripts/synchronize_experiments.py` | `experiments/` shared between machines through a private Hugging Face dataset (`<account>/<project folder>_experiments`): result.json, progress.csv, error.txt, params.json, *.yaml, `checkpoint_*/policies/`, `evaluations/`; the layout of `experiments/`, one folder per machine: this one's sent, the others' received; Hugging Face keeps the policies of the checkpoints Tune deletes |
 | `Maxalaar_Reinforcement_Learning/scripts/monitoring.py` | every training of `experiments/` on one page (Trackio, conda environment `Trackio_Interface`, cache in `~/.cache/trackio/<project folder>/`): one project per folder, one run per training version; sections learning, episode, performance, then the project's `monitoring/curves.py` |
 | `.../export/policy_export.py` | `policy.onnx` + `policy.json` at each checkpoint (`export_policies_at_checkpoint`) |
 

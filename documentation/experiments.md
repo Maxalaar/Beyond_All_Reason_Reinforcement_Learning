@@ -1,6 +1,6 @@
 # Experiments and their results
 
-Every training, oldest first, with what it taught. The folders are in `experiments/<configuration>/`, those of the configurations not used anymore in
+Every training, oldest first, with what it taught. The folders are in `experiments/<machine>/<configuration>/`, those of the configurations not used anymore in
 `legacy/experiments/` with their configurations in `legacy/configurations/` (not versioned; see
 [project_map.md](project_map.md)); the evaluations are `scripts/play_games.py` runs, their logs in the `evaluations/`
 of the training evaluated (`reinforcement_learning/base/version_N/evaluations/`).

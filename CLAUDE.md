@@ -42,8 +42,9 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   of experiments/.
 - Two machines (2026-12-04): experiments/ shared through a private Hugging Face dataset
   (<account>/Beyond_All_Reason_Reinforcement_Learning_experiments), by the library's scripts/synchronize_experiments.py,
-  run by hand: curves, parameters, exported policies, evaluations, not the rest of the checkpoints. A configuration
-  trains on one machine only (..._ppo here, ..._ppo_large_machine and ..._appo on the other). Not via GitHub.
+  run by hand: curves, parameters, exported policies, evaluations, not the rest of the checkpoints. experiments/<machine>/<configuration>/... (decided with the user, 2026-12-04): the machine is its host name in
+  lower case (marrvin: the 40-thread machine; ultralisk: the user's own), the library adds it; Hugging Face has the
+  same layout, each machine sends its own folder and receives the others'. Not via GitHub.
 
 ## Decisions that shape the code
 - No unit type one-hot in the observation (user's choice, 2026-10-23): a unit is known by its chassis and weapons,

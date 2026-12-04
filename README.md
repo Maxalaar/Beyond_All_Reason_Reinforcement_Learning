@@ -31,7 +31,8 @@ Where everything is: [documentation/project_map.md](documentation/project_map.md
 - `scripts/play_games.py`: games between checkpoints, trainings and scripted controllers, without RLlib.
 - `run.sh`: runs a script in the conda environment, activated or not.
 - `documentation/`: the project map, the experiments, the architecture.
-- `experiments/`: the results of the experiments in use, not versioned: each training's folder `version_N` holds its
+- `experiments/<machine>/`: the results of the experiments in use, one folder per machine (its host name in lower
+  case: marrvin, ultralisk), not versioned, shared through Hugging Face: each training's folder `version_N` holds its
   checkpoints, logs and evaluations.
 - `legacy/`: what is not used anymore, not versioned: `legacy/configurations` (the Pawn curriculum and its stages,
   1 against 1, 5 against 5, combined arms against AttackNearest, the first self-plays, in observation versions 1 and 2)
@@ -67,13 +68,13 @@ python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_trainin
 # Resume a version
 python ../Maxalaar_Reinforcement_Learning/scripts/continue_reinforcement_learning_training.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
-    --reinforcement_learning_path experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
+    --reinforcement_learning_path experiments/<machine>/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
 
 # Games between teams: each one a checkpoint, a training (its latest checkpoint) or a scripted controller;
 # --game_speed 2 shows them in the game window, --swap_sides plays half of them on each side
 python scripts/play_games.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
-    --teams experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_4 AttackNearest
+    --teams experiments/<machine>/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_4 AttackNearest
 
 # Every training of experiments/ on one page in the browser (Trackio), read again every minute; Ctrl+C stops it.
 # Trackio installed here (pip install trackio==0.45.1) or in a conda environment Trackio_Interface. --share: a public
@@ -83,7 +84,8 @@ python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py
 # The results shared between machines (curves, parameters, exported policies, evaluations; not the rest of the
 # checkpoints) through a private Hugging Face dataset, <account>/Beyond_All_Reason_Reinforcement_Learning_experiments:
 # sends what changed here, receives what changed elsewhere. Once: pip install -e "../Maxalaar_Reinforcement_Learning[synchronization]"
-# and hf auth login. A configuration trains on one machine only (a file changed on both sides is left and reported).
+# and hf auth login. The layout of experiments/, one folder per machine: this one's
+# sent, the others' received.
 python ../Maxalaar_Reinforcement_Learning/scripts/synchronize_experiments.py
 
 pytest                                              # tests, without the engine
