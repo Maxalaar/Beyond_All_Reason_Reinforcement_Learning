@@ -80,5 +80,11 @@ python scripts/play_games.py \
 # address too (gradio.live), for another computer. The Beyond All Reason section of the page: monitoring/curves.py
 python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py
 
+# The results shared between machines (curves, parameters, exported policies, evaluations; not the rest of the
+# checkpoints) through a private Hugging Face dataset, <account>/Beyond_All_Reason_Reinforcement_Learning_experiments:
+# sends what changed here, receives what changed elsewhere. Once: pip install -e "../Maxalaar_Reinforcement_Learning[synchronization]"
+# and hf auth login. A configuration trains on one machine only (a file changed on both sides is left and reported).
+python ../Maxalaar_Reinforcement_Learning/scripts/synchronize_experiments.py
+
 pytest                                              # tests, without the engine
 ```

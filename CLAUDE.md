@@ -38,7 +38,12 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
 - `./run.sh <script>` runs python in the conda environment, activated or not.
 - Monitoring (decided with the user, 2026-11-29): Trackio, `python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py`
   from this folder shows every training of experiments/ on one page; this project's curves in monitoring/curves.py.
-  MLflow was tried and removed (the user found Trackio much clearer).
+  MLflow was tried and removed (the user found Trackio much clearer). Its cache is in ~/.cache/trackio/<project>, out
+  of experiments/.
+- Two machines (2026-12-04): experiments/ shared through a private Hugging Face dataset
+  (<account>/Beyond_All_Reason_Reinforcement_Learning_experiments), by the library's scripts/synchronize_experiments.py,
+  run by hand: curves, parameters, exported policies, evaluations, not the rest of the checkpoints. A configuration
+  trains on one machine only (..._ppo here, ..._ppo_large_machine and ..._appo on the other). Not via GitHub.
 
 ## Decisions that shape the code
 - No unit type one-hot in the observation (user's choice, 2026-10-23): a unit is known by its chassis and weapons,
