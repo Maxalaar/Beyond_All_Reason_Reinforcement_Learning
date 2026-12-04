@@ -94,8 +94,11 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   fixed when a training starts); RLlib restarts a dead environment runner by default; the engines die with their
   environment runner (setpriv --pdeathsig). Not yet seen in a real training. The failures are in the trial's
   error.txt, the memory in result.json (perf/ram_util_percent, the monitoring's performance/memory_used_percent).
-- Everything of a training is in its folder version_N (decided with the user, 2026-12-04): RLlib's trial, logs/ (the
-  archives of start_training.sh, up to version_4), evaluations/ (play_games.py runs on its checkpoints, redirected
-  there by hand), saved_checkpoints/ (copies kept for good). The configurations in use keep every checkpoint
-  (number_checkpoint_to_keep = None); version_0 to version_2 kept only their 10 latest. No curriculum in this
-  repository anymore (the library keeps it).
+- Everything of a training is in its folder version_N (decided with the user, 2026-12-04): RLlib's trial and
+  evaluations/ (play_games.py runs on its checkpoints, redirected there by hand, until the library evaluates by
+  itself). One family of checkpoints, the trial's, its 10 latest (number_checkpoint_to_keep = 10, the user's
+  choice): no saved_checkpoints/, the older ones of every version deleted (among them version_1's iteration 984 and
+  version_4's iteration 1506, the references of experiments.md). Keeping the best model will be the library's
+  evaluation of each new policy against the best former one, not done yet. The logs of
+  start_training.sh are deleted (what mattered is in experiments.md). No curriculum in this repository anymore (the
+  library keeps it).

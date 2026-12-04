@@ -13,8 +13,8 @@ who wins. combined_arms_commander_self_play_ppo version_0 at iteration 550, trai
 450 games against AttackNearest from the rear (59 % with the whole half): the policy goes on learning where its
 manoeuvres count most.
 version_0 started from the weights of combined_arms_commander_self_play_ppo version_0 at iteration 550 (2026-10-26:
---initialization_checkpoint_path, a read-only copy of its checkpoint_000110 in
-experiments/combined_arms_commander_self_play_ppo/saved_checkpoints/version_0_iteration_550), with the old reward: a
+--initialization_checkpoint_path, a copy of its checkpoint_000110, now in
+legacy/experiments/combined_arms_commander_self_play_ppo with its exported policy), with the old reward: a
 unit dead before the end of the game got no outcome.
 version_1 starts from scratch (decided with the user, 2026-11-06), with the team outcome: a whole team wins (+1) or
 loses (-1) together, its dead units too, on complete episodes.
@@ -23,7 +23,7 @@ two changes: the observation version 2 (what a unit is: aircraft, ship, hovercra
 can hit: air, surface, under water; constant here, but there for the scenarios to come) and the level 2 queries made
 from the observing unit's token (BeyondAllReasonModule since 2026-11-08). Compared with version_1 against
 AttackNearest: iteration 984 of version_1 won 82 of 109 games, 18 of 20 from its ONNX. version_0 and version_1 play
-from their exported policies (policies/ in their saved_checkpoints), with the observation version 1.
+from their exported policies (policies/ in their checkpoints), with the observation version 1.
 version_2 broke (2026-11-08): at iteration 614 its critic died in one iteration (explained variance 0.75 -> 0, the same
 value ~0 for both teams since, though its observation tells who wins), with no message nor NaN; the actor drifted
 after it (target squashed to the map edge, "stop" 77 % of the time: no unit moves, draws). Its 10 kept checkpoints were
@@ -203,7 +203,7 @@ configuration.evaluation_interval = None
 configuration.callback = VictoryCallback
 configuration.stopping_criterion = None
 
-# ── Checkpoints: all of them since version_3 (11 MB each; version_2 kept the 10 latest) ─────────
+# ── Checkpoints: the 10 latest (11-13 MB each; all of them for version_3 and version_4, deleted 2026-12-04) ─
 # Every 5 iterations: a restart for the RAM loses at most 5.
 configuration.checkpoint_frequency = 5
 # Tune resumes the trial from its last checkpoint after a failure (a worker killed for the memory, an engine lost),
@@ -211,7 +211,7 @@ configuration.checkpoint_frequency = 5
 configuration.maximum_trial_failures = 100
 # Each checkpoint with its policy exported to ONNX, playable whatever the code becomes (Checkpoint).
 configuration.export_policies_at_checkpoint = True
-configuration.number_checkpoint_to_keep = None
+configuration.number_checkpoint_to_keep = 10
 configuration.checkpoint_score_attribute = None
 # display_episodes.py shows the latest checkpoint (it needs a metric to choose one).
 combined_arms_commander_rear_spawn_self_play_ppo.display_episodes_configuration.checkpoint_score_attribute = (

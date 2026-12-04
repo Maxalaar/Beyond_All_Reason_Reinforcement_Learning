@@ -183,14 +183,14 @@ configuration.evaluation_interval = None
 configuration.callback = VictoryCallback
 configuration.stopping_criterion = None
 
-# ── Checkpoints ───────────────────────────────────────────────────────────────
+# ── Checkpoints: the 10 latest ────────────────────────────────────────────────
 # An APPO iteration lasts ~10 s (RLlib's min_time_s_per_iteration): every 60 iterations, ~10 minutes.
 configuration.checkpoint_frequency = 60
 # Tune resumes the trial from its last checkpoint after a failure (a worker killed for the memory, an engine lost),
 # up to 100 times over the whole training.
 configuration.maximum_trial_failures = 100
 configuration.export_policies_at_checkpoint = True
-configuration.number_checkpoint_to_keep = None
+configuration.number_checkpoint_to_keep = 10
 configuration.checkpoint_score_attribute = None
 combined_arms_commander_rear_spawn_self_play_appo.display_episodes_configuration.checkpoint_score_attribute = (
     "training_iteration"

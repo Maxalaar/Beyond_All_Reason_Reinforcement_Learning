@@ -24,7 +24,8 @@ their half; the game ends when a commander dies.
 
 Observation version 3 and the alliance architecture (pages 1 to 5 of [architecture.pdf](architecture.pdf)),
 `group_critic`, `terminate_dead_agents`, `critic_observation_once_per_alliance`, `batch_mode` `"truncate_episodes"`.
-Stopped by the user at iteration 1506 (checkpoint_000300, kept in `version_4/saved_checkpoints/`).
+Stopped by the user at iteration 1506 (checkpoint_000300, deleted on 2026-12-04 with every checkpoint but the 10
+latest of each version, as version_1's iteration 984).
 
 - The critic stayed healthy throughout: explained variance 0.95 to 0.98 (minimum 0.89), no NaN.
 - Entropy: 1.57 → -1.47 (iteration 315) → -5.1 (715) → -7.4 (1010), then stable between -6.1 and -7.6.

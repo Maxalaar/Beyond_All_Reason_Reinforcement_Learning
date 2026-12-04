@@ -185,7 +185,6 @@ def test_a_team_is_a_scripted_controller_a_checkpoint_or_the_latest_of_a_trainin
         ("trial_a", "checkpoint_000009"),
         ("trial_a", "checkpoint_000010"),
         ("trial_b", "checkpoint_000002"),
-        ("saved_checkpoints", "checkpoint_000099_iteration_495"),
     ):
         exported_checkpoint(tmp_path / "version_0" / trial / name, ObservationConfiguration())
     assert team_controller(str(tmp_path / "version_0")).path.endswith("trial_a/checkpoint_000010")

@@ -37,10 +37,8 @@ Not versioned (in `.gitignore`).
 | Path | What |
 |---|---|
 | `reinforcement_learning/base/version_N/` | **one training, everything of it**: its configurations (`*.yaml`), Tune's state (`experiment_state-*.json`, `tuner.pkl`) and the folders below |
-| `version_N/PPO_.../` (`APPO_...`) | RLlib's trial: `result.json` (one line per iteration, the memory in `perf/ram_util_percent`), `error.txt` (each failure Tune resumed from, dated), `checkpoint_NNNNNN/` (all of them since version_3; the 10 latest before), each with `policies/shared_policy/policy.onnx` + `policy.json` |
-| `version_N/logs/` | version_0 to version_4 only: the archives of the former supervisor `start_training.sh` (`<start>_attempt_<n>.log`, the output of each resume; `<start>_restarts.log`; `<start>_memory.csv`, the RAM every 30 s) |
+| `version_N/PPO_.../` (`APPO_...`) | RLlib's trial: `result.json` (one line per iteration, the memory in `perf/ram_util_percent`), `error.txt` (each failure Tune resumed from, dated), `checkpoint_NNNNNN/` (the 10 latest: `number_checkpoint_to_keep`), each with `policies/shared_policy/policy.onnx` + `policy.json` |
 | `version_N/evaluations/` | logs of `play_games.py` on this training's checkpoints |
-| `version_N/saved_checkpoints/` | copies kept for good: `checkpoint_NNNNNN_iteration_I` (version_1's are the only ones left of its first 3500 iterations); `play_games.py` on `version_N` ignores them |
 
 ## The two other repositories
 
