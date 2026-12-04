@@ -107,6 +107,16 @@ runs of a few minutes to size it, no long training recorded yet.
   decision's units in arrays, chassis and weapons once per unit type, the critic's lists once per alliance; the same
   observations value for value (versions 1, 2, 3, against the former encoding kept in the tests). On 38 units with this
   configuration, 268 ms → 29 ms per decision (the machine busy with the training); 17 ms on average in real games.
+- APPO version_2 (2026-12-04 01:00 to 12:13): version_1's configuration with the table encoding and each batch learned
+  from 4 times. Stopped by the user at iteration ~3940 (11.2 h, 66 M agent steps, checkpoint_000064), technically
+  healthy throughout (16 runners, no error, no restart, |log rho| ~0.2, truncated ratios ~0.44, RAM ~100 GB). Agent
+  steps per second: ~1430 in the first hour, ~1560 at 4.6 h, ~2270 at 11 h (shorter games: ~31 → ~25 decisions).
+  Explained variance 0.25-0.69 in the first hour, ~0.64 at 4.6 h, 0.9-0.99 from 10 h. But self-play lost its
+  balance, side against side: team 0's victory rate fell from ~50 % (until 2.2 h) to ~1.5 % (3.3 to 4.2 h), swung to
+  ~62 % (4.4 to 5.3 h), then fell again to ~1 % from 8 h until the stop (team 1 winning ~99 %, returns ~-0.85
+  against ~+0.7), the entropy falling meanwhile (1.58 → 1.31 at 4.6 h → 0.74). Not yet looked at: what team 1 does
+  (the commanders' targets), from its 10 latest checkpoints (000055 to 000064, team 1 winning ~99 %). Its output in
+  version_2/training.log.
 
 ## Earlier experiments
 

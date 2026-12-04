@@ -49,6 +49,8 @@ git clone https://github.com/Maxalaar/Maxalaar_Reinforcement_Learning.git
 git clone https://github.com/Maxalaar/Beyond_All_Reason_Reinforcement_Learning.git
 pip install -e Beyond_All_Reason_Environment -e Maxalaar_Reinforcement_Learning -e Beyond_All_Reason_Reinforcement_Learning
 python Beyond_All_Reason_Environment/scripts/download_game_data.py    # engine, game and maps
+# For the editor (VSCodium, VS Code: .vscode/settings.json): .venv, a link to the conda environment
+ln -sfn "$CONDA_PREFIX" Beyond_All_Reason_Reinforcement_Learning/.venv
 ```
 
 ## Usage
@@ -73,8 +75,9 @@ python scripts/play_games.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
     --teams experiments/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_4 AttackNearest
 
-# Every training of experiments/ on one page in the browser (Trackio), brought up to date; Ctrl+C stops it. Any python:
-# it moves to its own conda environment. The Beyond All Reason section of the page: monitoring/curves.py
+# Every training of experiments/ on one page in the browser (Trackio), read again every minute; Ctrl+C stops it.
+# Trackio installed here (pip install trackio==0.45.1) or in a conda environment Trackio_Interface. --share: a public
+# address too (gradio.live), for another computer. The Beyond All Reason section of the page: monitoring/curves.py
 python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py
 
 pytest                                              # tests, without the engine

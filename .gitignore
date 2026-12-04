@@ -12,6 +12,8 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
+# The link to this computer's conda environment (README.md, Installation)
+/.venv
 .pytest_cache/
 .ruff_cache/
 

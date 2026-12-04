@@ -1,7 +1,8 @@
 {
     // Conda environment of this project (same name as the folder), where trainings run: this package, the environment
     // (Beyond_All_Reason_Environment) and the library (Maxalaar_Reinforcement_Learning) are installed with pip install -e.
-    "python.defaultInterpreterPath": "/media/SSD_1To/conda/envs/Beyond_All_Reason_Reinforcement_Learning/bin/python",
+    // Reached through .venv, a link each computer makes to its own (README.md, Installation).
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
     "python.terminal.activateEnvironment": true,
     "[python]": {
         "editor.defaultFormatter": "charliermarsh.ruff",
