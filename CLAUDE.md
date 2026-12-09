@@ -67,8 +67,7 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
 - The ONNX ends at the action (decided with the user, 2026-12-09): observation -> deterministic action (the command's
   argmax, the target's mean), the distribution inside it, no exploration; Checkpoint plays it as it is (no
   `deterministic` option anymore), so a distribution changed later breaks no exported policy. The 70 policies exported
-  before were converted by scripts/convert_exported_policies.py (to run on each machine for its own folder, then
-  delete).
+  before were converted once on marrvin (their policy.json says "converted") and sent to Hugging Face.
 - Observation version 3 and the alliance architecture (2026-11-28): keys actor_* and critic_* (context, command_mask,
   terrain shared), each enemy alliance in its own lists (maximum_enemy_alliances slots), is_vital, the counts of every
   list taken before truncation, the critic seen from no unit. The module reads version 3 only: the configurations in

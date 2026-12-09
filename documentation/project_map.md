@@ -24,7 +24,6 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 | `monitoring/curves.py` | the Beyond All Reason curves of the monitoring page (a variable `curves`: name -> function of a result) |
 | `legacy/` | not versioned: `legacy/configurations` (the configurations not used anymore) and `legacy/experiments` (their results); see [experiments.md](experiments.md) |
 | `scripts/play_games.py` | games between checkpoints, trainings (`version_N`: its latest checkpoint) and scripted controllers, without RLlib; `--swap_sides`, `--game_speed` for the window; a checkpoint plays its most likely action |
-| `scripts/convert_exported_policies.py` | once per machine (2026-12-09): the policies exported before, giving the distribution's inputs, converted to the ONNX that gives the action; to delete then |
 | `run.sh` | `./run.sh <script> ...`: python in the conda environment, activated or not |
 | `tests/` | `pytest`, without the engine |
 | `documentation/` | this file, [experiments.md](experiments.md) (every training and its results), [architecture.pdf](architecture.pdf) (`typst compile documentation/architecture.typ`; `diagram_style.typ` its style) |
