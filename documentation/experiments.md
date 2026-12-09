@@ -66,7 +66,7 @@ About 6 GB less, at the same time per iteration (~27 s). Its exported policy pla
 ## A larger machine: PPO and APPO (2026-12-02 to 2026-12-03)
 
 The same game on a machine of 40 threads (2 Xeon Silver 4114), 188 GB of RAM and a 24 GB GPU (Quadro P6000); short
-runs of a few minutes to size it, no long training recorded yet.
+runs of a few minutes to size it, then the trainings below.
 
 - `combined_arms_commander_rear_spawn_self_play_ppo_large_machine`: PPO with 12 env runners, batches of 49152 agent
   steps, minibatches of 2048 (the same 240 gradient steps per iteration): ~415 agent steps per second, an iteration of
@@ -117,6 +117,34 @@ runs of a few minutes to size it, no long training recorded yet.
   against ~+0.7), the entropy falling meanwhile (1.58 → 1.31 at 4.6 h → 0.74). Not yet looked at: what team 1 does
   (the commanders' targets), from its 10 latest checkpoints (000055 to 000064, team 1 winning ~99 %). Its output in
   version_2/training.log.
+- PPO large machine version_0 (2026-12-04 14:46 to 2026-12-07 6:40, diverged): the engines with WorkerThreadCount 2 (one worker
+  thread; the default took 19 per engine and oversubscribed the machine, agent steps per second with random actions:
+  12 engines 1811 by default, 4275 with 2; 20 engines 5340 with 2) and 18 runners. ~64 s per iteration (~13 s of
+  sampling, ~46 s of update), ~775 agent steps per second (12 runners by default ~545, Ultralisk version_4 ~475). No
+  error, no restart, RAM ~50 %. At 22 h (iteration 1205, 59.5 M agent steps): self-play balanced (~45-50 %), explained
+  variance 0.61 (1 M) → 0.80 (20 M) → 0.88, below version_4's 0.95-0.97 from its first million (a gap from the first
+  iterations, not explained yet: the batches 4 times larger, or the code since version_4, terrain and critic tables);
+  entropy 1.4 → -9.4 (40 M) → -7.8, twice slower than version_4 (-6.5 at 20 M); KL per iteration ~0.013-0.016 from
+  the start, episodes ~52 decisions since iteration 300. Evaluated at checkpoint_000117 (2026-12-05, 100 games each,
+  half on each side, `version_0/evaluations/`): **against AttackNearest 67 % victories, 33 % defeats** (version_4 at
+  iteration 1506: 76.5 %); **against Ultralisk version_4's checkpoint_000469 (its last) 54 % victories, 45 % defeats,
+  1 % draws**, about its level. checkpoint_000152 (iteration ~1520, 75 M agent steps, 2026-12-05 19 h) against
+  checkpoint_000117 (~1170, 58 M): **48 % victories, 48 % defeats, 4 % draws** (100 games): no progress in those ~6 h,
+  the explained variance (~0.85) and the entropy (~-8) flat meanwhile. checkpoint_000236 (iteration ~2360, 117 M,
+  2026-12-06 7 h) against checkpoint_000117: **60 % victories, 36 % defeats, 4 % draws** (60 % on each side; ~2.4
+  standard deviations from even): progress after all, the curves flat (explained variance ~0.86, entropy -8 → -7).
+  But checkpoint_000236 against version_4's checkpoint_000469: **49 % victories, 50 % defeats, 1 % draws**, as
+  checkpoint_000117 (54 / 45); against AttackNearest **74 % victories, 25 % defeats** (checkpoint_000117: 67 %, within
+  the noise of 100 games). Not transitive: better than its own past, not better than version_4. Version_4's checkpoints received from Hugging Face hold only `policies/`: play_games.py
+  takes them since (team_controller, 2026-12-05). Videos of checkpoint_000117 against itself in
+  `videos/` (2026-12-05).
+  Then the self-play tilted (2026-12-06 from ~11 h): team 0's victories 45 % → 32 % at 19 h (defeats 64 %), the
+  entropy falling faster (-7.4 → -10.7, then -19 and -22), `nan/inf` gradients from 17:45 (RLlib sets them to zero),
+  and at iteration 2858 (19:13, ~142 M agent steps) the entropy and the KL became NaN; the sampled agent steps too, so
+  the trial failed (`ValueError: cannot convert float NaN to integer` in synchronous_parallel_sample). Each restore
+  from checkpoint_000287 diverged again within a few iterations: 101 failures (maximum_trial_failures 100), trial
+  ERROR at 2026-12-07 6:40, training.log 11 GB (the warnings print whole tensors). No floor on the target's standard
+  deviation (_BoundedTarget) let the entropy collapse; the best measured level stays checkpoint_000236.
 
 ## Earlier experiments
 

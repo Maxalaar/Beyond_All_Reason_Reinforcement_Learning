@@ -194,6 +194,15 @@ def test_a_team_is_a_scripted_controller_a_checkpoint_or_the_latest_of_a_trainin
         team_controller(str(tmp_path / "nothing_here"))
 
 
+def test_a_checkpoint_received_from_another_machine_holds_its_policies_only(tmp_path):
+    # synchronize_experiments.py sends the exported policies, not RLlib's files.
+    checkpoint = tmp_path / "version_4" / "trial_a" / "checkpoint_000469"
+    exported_checkpoint(checkpoint, ObservationConfiguration())
+    (checkpoint / CHECKPOINT_FILE).unlink()
+    assert team_controller(str(checkpoint)) == Checkpoint(checkpoint)
+    assert team_controller(str(tmp_path / "version_4")) == Checkpoint(checkpoint)
+
+
 def test_the_outcome_is_seen_from_the_team():
     def informations(allies_defeated: bool, enemies_defeated: bool) -> dict:
         return {"team1_unit_0": {"allies_defeated": allies_defeated, "enemies_defeated": enemies_defeated}}

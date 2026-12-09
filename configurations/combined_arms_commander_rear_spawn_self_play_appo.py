@@ -132,8 +132,10 @@ configuration.learning_rate = 3e-4
 configuration.gradient_clip = 0.5
 configuration.clip_policy_parameter = 0.2
 configuration.entropy_coefficient = 0.001
-# RLlib's APPO default; the value loss is 0.5 * (V - vs)², as RLlib's.
-configuration.value_function_loss_coefficient = 0.5
+# The value loss is 0.5 * (V - vs)², as RLlib's: 2.0 gives the critic PPO's weight (1.0 * (V - target)²). RLlib's
+# default, 0.5, weighed it 4 times less: version_2's critic explained ~0.5 of the returns' variance in its first hours
+# (PPO version_4: 0.95), its squared error ~25 times PPO's (2026-12-04).
+configuration.value_function_loss_coefficient = 2.0
 configuration.group_critic = True
 # The keys the environment leaves to the critic's observation of the alliance (terrain_once_per_alliance).
 configuration.group_observation_key_spaces = group_observation_key_spaces(environment_configuration)

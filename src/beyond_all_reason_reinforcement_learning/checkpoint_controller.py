@@ -24,7 +24,9 @@ from ray.rllib.utils.serialization import gym_space_from_dict
 
 from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_module import action_distribution_class
 
-# What marks a folder as a checkpoint, and where it keeps its exported policies (policy_export.py).
+# What marks a folder as a checkpoint, and where it keeps its exported policies (policy_export.py). A checkpoint
+# received from another machine (scripts/synchronize_experiments.py of Maxalaar_Reinforcement_Learning) holds its
+# exported policies only, without RLlib's files: it is a checkpoint too.
 CHECKPOINT_FILE = "rllib_checkpoint.json"
 POLICIES = "policies"
 DESCRIPTION_FILE = "policy.json"
@@ -170,7 +172,7 @@ def team_controller(team: str) -> Controller:
             raise ValueError("Agent() needs RLlib to play: a team here is a checkpoint or a scripted controller")
         return scripted()
     path = Path(team)
-    if (path / CHECKPOINT_FILE).exists():
+    if (path / CHECKPOINT_FILE).exists() or (path / POLICIES).is_dir():
         return Checkpoint(path)
     checkpoints = sorted(path.glob("*/checkpoint_*"), key=lambda checkpoint: checkpoint.name)
     if not checkpoints:

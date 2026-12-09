@@ -151,8 +151,12 @@ configuration.sample_timeout_s = 180
 # ── Resources ─────────────────────────────────────────────────────────────────
 # For a machine of 40 threads (2 Xeon Silver 4114, 20 cores at 2.2 GHz), 188 GB of RAM and a 24 GB GPU (Quadro
 # P6000). 8 runners took 58 GB of RAM with the desktop and a load of 9 to 14 of the 40 threads (2026-12-02): 12.
-configuration.number_environment_runners = 12
-configuration.number_cpus_per_environment_runners = 3
+# Since the engines run with one worker thread (WorkerThreadCount 2, Beyond_All_Reason_Environment's match.py,
+# 2026-12-04), an environment takes ~2 threads (its engine and its runner's Python): 20 to 24 engines gave the most
+# agent steps per second (5340), 28 and 32 fewer. Outside the simulation, ~3 threads: the learner (1.1 core in its
+# update), the algorithm actor (the episodes serialized to the learner) and Ray's processes: (40 - 3) / 2 -> 18.
+configuration.number_environment_runners = 18
+configuration.number_cpus_per_environment_runners = 2
 configuration.number_gpus_per_environment_runners = 0
 configuration.number_learners = 1
 # 3 CPUs changed nothing (2026-12-02): the learner's work on CPU (the advantages per alliance) is sequential Python,
