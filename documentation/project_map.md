@@ -18,12 +18,13 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 |---|---|
 | `src/beyond_all_reason_reinforcement_learning/ray_multi_agent_environment.py` | `RayMultiAgentEnvironment`: the game as an RLlib `MultiAgentEnv`, one agent per unit; teams played by a checkpoint hidden from RLlib; critic per alliance (`critic_group`, `critic_time`, `terminate_dead_agents`, `critic_observation_once_per_alliance`, `terrain_once_per_alliance`); the game window (`render_mode`) |
 | `src/.../architecture/` | `BeyondAllReasonModule` (`beyond_all_reason_module.py`), drawn in [architecture.pdf](architecture.pdf): `entity_encoder.py` (level 1), `alliance_summary.py` and `category_aggregation.py` (level 2), `terrain_encoder.py`, `centralized_critic.py` |
-| `src/.../checkpoint_controller.py` | `Checkpoint(path)`: a team played by an exported policy (`policy.onnx`, onnxruntime), with the observation version of its `policy.json` |
+| `src/.../checkpoint_controller.py` | `Checkpoint(path)`: a team played by an exported policy (`policy.onnx`, onnxruntime), with the observation version of its `policy.json`; the ONNX gives the action itself (deterministic) |
 | `src/.../victory_callback.py` | victory, defeat and draw rates (`victory_rate_full_window`: 0 until 100 episodes per env runner) |
 | `configurations/` | the experiments in use, each defining a variable named like the file: `combined_arms_commander_rear_spawn_self_play_ppo.py` (the 31 GB machine), `..._ppo_large_machine.py` (the same PPO for 40 threads, 188 GB, a 24 GB GPU), `..._appo.py` (APPO with the critic per alliance, on the large machine) |
 | `monitoring/curves.py` | the Beyond All Reason curves of the monitoring page (a variable `curves`: name -> function of a result) |
 | `legacy/` | not versioned: `legacy/configurations` (the configurations not used anymore) and `legacy/experiments` (their results); see [experiments.md](experiments.md) |
-| `scripts/play_games.py` | games between checkpoints, trainings (`version_N`: its latest checkpoint) and scripted controllers, without RLlib; `--swap_sides`, `--game_speed` for the window, `--deterministic` |
+| `scripts/play_games.py` | games between checkpoints, trainings (`version_N`: its latest checkpoint) and scripted controllers, without RLlib; `--swap_sides`, `--game_speed` for the window; a checkpoint plays its most likely action |
+| `scripts/convert_exported_policies.py` | once per machine (2026-12-09): the policies exported before, giving the distribution's inputs, converted to the ONNX that gives the action; to delete then |
 | `run.sh` | `./run.sh <script> ...`: python in the conda environment, activated or not |
 | `tests/` | `pytest`, without the engine |
 | `documentation/` | this file, [experiments.md](experiments.md) (every training and its results), [architecture.pdf](architecture.pdf) (`typst compile documentation/architecture.typ`; `diagram_style.typ` its style) |

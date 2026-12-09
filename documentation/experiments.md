@@ -144,7 +144,10 @@ runs of a few minutes to size it, then the trainings below.
   the trial failed (`ValueError: cannot convert float NaN to integer` in synchronous_parallel_sample). Each restore
   from checkpoint_000287 diverged again within a few iterations: 101 failures (maximum_trial_failures 100), trial
   ERROR at 2026-12-07 6:40, training.log 11 GB (the warnings print whole tensors). No floor on the target's standard
-  deviation (_BoundedTarget) let the entropy collapse; the best measured level stays checkpoint_000236.
+  deviation (_BoundedTarget) let the entropy collapse; the best measured level stays checkpoint_000236. Since
+  2026-12-09 the target is a Beta per coordinate (_BetaTarget, its parameters capped), the squashed Gaussian removed.
+  Seen in its exported policies (2026-12-09): checkpoint_000287 and checkpoint_000288 give target means of 19 to 42
+  before tanh (the edge from ~3) and NaN; the 8 before them play.
 
 ## Earlier experiments
 

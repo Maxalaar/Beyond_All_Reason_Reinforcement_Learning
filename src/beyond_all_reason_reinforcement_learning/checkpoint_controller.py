@@ -7,7 +7,8 @@ scripts/play_games.py plays whole games with them alone.
 A checkpoint plays its exported policy (<checkpoint>/policies/<policy>/policy.onnx, written by
 Maxalaar_Reinforcement_Learning's export/policy_export.py, during the training or by its scripts/export_policies.py),
 with the observation its policy.json says it was trained on: the policy plays whatever the architecture and the
-observation of the environment became since. The actions are drawn as RLlib's GetActions does, on the CPU.
+observation of the environment became since. The ONNX gives the action itself, the most likely one (no exploration):
+the action distribution is inside it, so the code here needs none.
 """
 
 import dataclasses
@@ -17,12 +18,9 @@ from pathlib import Path
 
 import beyond_all_reason_environment.controllers as controllers
 import numpy as np
-import torch
 from beyond_all_reason_environment.controllers import Agent, Controller
 from beyond_all_reason_environment.reinforcement_learning_environment_configuration import ObservationConfiguration
 from ray.rllib.utils.serialization import gym_space_from_dict
-
-from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_module import action_distribution_class
 
 # What marks a folder as a checkpoint, and where it keeps its exported policies (policy_export.py). A checkpoint
 # received from another machine (scripts/synchronize_experiments.py of Maxalaar_Reinforcement_Learning) holds its
@@ -57,12 +55,10 @@ def trained_observation(description: dict) -> ObservationConfiguration:
 
 @dataclass(frozen=True)
 class Checkpoint(Agent):
-    """The policy of the checkpoint at ``path`` plays the team: the most likely action if ``deterministic``, a draw
-    otherwise. Its agents see with the observation it was trained on (its policy.json), unless ``observation`` says
-    otherwise."""
+    """The policy of the checkpoint at ``path`` plays the team, its most likely action. Its agents see with the
+    observation it was trained on (its policy.json), unless ``observation`` says otherwise."""
 
     path: str
-    deterministic: bool = False
 
     def __post_init__(self) -> None:
         # Absolute: Ray's workers may not share the working directory.
@@ -77,14 +73,14 @@ class Checkpoint(Agent):
 
 
 class ExportedPolicy:
-    """An exported policy (policy.onnx and policy.json): the action distribution inputs of a batch of observations."""
+    """An exported policy (policy.onnx and policy.json): the actions of a batch of observations."""
 
     def __init__(self, directory: Path):
         import onnxruntime
 
         description = json.loads((directory / DESCRIPTION_FILE).read_text())
         self.inputs = description["inputs"]
-        self.output = description["output"]["name"]
+        self.outputs = description["outputs"]
         self.observation_space = gym_space_from_dict(description["observation_space"])
         self.action_space = gym_space_from_dict(description["action_space"])
         options = onnxruntime.SessionOptions()
@@ -94,14 +90,16 @@ class ExportedPolicy:
             str(directory / description["onnx_file"]), options, providers=["CPUExecutionProvider"]
         )
 
-    def distribution_inputs(self, batch: dict[str, np.ndarray]) -> np.ndarray:
+    def actions(self, batch: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        """The actions of a batch, by key of the action space (a Dict: {"command": (B,), "target": (B, 2)})."""
         feed = {}
         for entry in self.inputs:
             value = batch
             for key in entry["observation_path"]:
                 value = value[key]
             feed[entry["name"]] = np.asarray(value, dtype=entry["dtype"])
-        return self._session.run([self.output], feed)[0]
+        values = self._session.run([entry["name"] for entry in self.outputs], feed)
+        return {"/".join(entry["action_path"]): value for entry, value in zip(self.outputs, values)}
 
 
 def load_policy(checkpoint: Checkpoint, observation_space) -> ExportedPolicy:
@@ -122,8 +120,8 @@ def load_policy(checkpoint: Checkpoint, observation_space) -> ExportedPolicy:
 
 
 class CheckpointPlayers:
-    """The actions of the teams played by checkpoints; ``policies``: (policy, deterministic) by agent name prefix, a
-    policy giving the action distribution inputs of a batch (ExportedPolicy)."""
+    """The actions of the teams played by checkpoints; ``policies``: the policy by agent name prefix, a policy giving
+    the actions of a batch (ExportedPolicy)."""
 
     def __init__(self, policies: dict[str, tuple]):
         self._policies = policies
@@ -134,10 +132,7 @@ class CheckpointPlayers:
         team."""
         return cls(
             {
-                f"team{team}_": (
-                    load_policy(controller, environment.observation_space(f"team{team}_unit_0")),
-                    controller.deterministic,
-                )
+                f"team{team}_": load_policy(controller, environment.observation_space(f"team{team}_unit_0"))
                 for team, controller in enumerate(environment.configuration.game.controllers)
                 if isinstance(controller, Checkpoint)
             }
@@ -149,17 +144,14 @@ class CheckpointPlayers:
     def actions(self, observations: dict[str, dict]) -> dict[str, dict]:
         """The action of every agent of ``observations`` that a checkpoint plays, one batch per team."""
         actions = {}
-        for prefix, (policy, deterministic) in self._policies.items():
+        for prefix, policy in self._policies.items():
             agents = [agent for agent in observations if agent.startswith(prefix)]
             if not agents:
                 continue
             batch = {key: np.stack([observations[agent][key] for agent in agents]) for key in observations[agents[0]]}
-            inputs = torch.from_numpy(policy.distribution_inputs(batch))
-            with torch.no_grad():
-                distribution = action_distribution_class(policy.action_space).from_logits(inputs)
-                drawn = (distribution.to_deterministic() if deterministic else distribution).sample()
+            chosen = policy.actions(batch)
             for index, agent in enumerate(agents):
-                actions[agent] = {"command": int(drawn["command"][index]), "target": drawn["target"][index].numpy()}
+                actions[agent] = {"command": int(chosen["command"][index]), "target": chosen["target"][index]}
         return actions
 
 

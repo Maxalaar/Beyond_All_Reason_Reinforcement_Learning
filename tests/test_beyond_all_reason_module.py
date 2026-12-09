@@ -19,10 +19,15 @@ ACTION_SPACE = gym.spaces.Dict({"command": gym.spaces.Discrete(5), "target": gym
 DISTRIBUTION_CLASS = action_distribution_class(ACTION_SPACE)
 
 
-def logits(target_mean: float, target_log_standard_deviation: float, samples: int = 5) -> torch.Tensor:
-    """Command logits at random, then (mean x, mean z, log std x, log std z) of the target before squashing."""
-    target = torch.tensor([target_mean, target_mean, target_log_standard_deviation, target_log_standard_deviation])
+def logits(target_a: float, target_b: float, samples: int = 5) -> torch.Tensor:
+    """Command logits at random, then the target's (a x, a z, b x, b z): α = 1 + softplus(a), β = 1 + softplus(b)."""
+    target = torch.tensor([target_a, target_a, target_b, target_b])
     return torch.cat([torch.randn(samples, 5), target.expand(samples, 4)], dim=-1)
+
+
+def target_entropy(distribution) -> torch.Tensor:
+    command_entropy = torch.distributions.Categorical(logits=distribution._flat_child_distributions[0].logits)
+    return distribution.entropy() - command_entropy.entropy()
 
 
 def test_deterministic_actions_have_one_log_probability_per_sample():
@@ -40,26 +45,48 @@ def test_deterministic_actions_have_one_log_probability_per_sample():
 
 
 def test_every_target_drawn_is_a_map_point():
-    # The mean where combined_arms_attack_nearest_ppo's policy drifted: (-4.4, -4.3), standard deviation ~5.
-    distribution = DISTRIBUTION_CLASS.from_logits(logits(-4.4, np.log(5.0), samples=1000))
+    distribution = DISTRIBUTION_CLASS.from_logits(logits(-3.0, 4.0, samples=1000))
     targets = distribution.sample()["target"]
     assert targets.min() >= 0.0 and targets.max() <= 1.0
     assert torch.isfinite(distribution.logp(distribution.sample())).all()
-    # Without exploration, the squashed mean: (tanh(0) + 1) / 2 = the map's middle for a mean of 0.
+    # Without exploration, the mean: α = β gives the map's middle.
     middle = DISTRIBUTION_CLASS.from_logits(logits(0.0, 0.0)).to_deterministic().sample()["target"]
     assert torch.allclose(middle, torch.full_like(middle, 0.5))
 
 
-def test_the_target_entropy_falls_when_its_draws_pile_at_the_map_edges():
-    # The Gaussian's entropy grows without end with the spread; the squashed distribution's does not.
-    def target_entropy(log_standard_deviation: float) -> float:
-        distribution = DISTRIBUTION_CLASS.from_logits(logits(0.0, log_standard_deviation, samples=2000))
-        command_entropy = torch.distributions.Categorical(logits=distribution._flat_child_distributions[0].logits)
-        return float((distribution.entropy() - command_entropy.entropy()).mean())
+def test_a_policy_sure_of_a_target_at_the_map_edge_stays_finite():
+    # What diverged with the squashed Gaussian (PPO large machine version_0, 2026-12-06): a policy more and more sure
+    # of the edge pushed its mean to infinity, then its KL and entropy became NaN. Here its outputs grow without end
+    # and α, β stop at TARGET_CONCENTRATION_MAXIMUM.
+    for size in (10.0, 1e3, 1e6, 1e30):
+        output = logits(-size, size, samples=1000).requires_grad_()
+        distribution = DISTRIBUTION_CLASS.from_logits(output)
+        targets = distribution.sample()
+        assert targets["target"].min() >= 0.0
+        if size >= 1e3:  # α = 1, β = 1000: at the edge x = z = 0
+            assert targets["target"].max() <= 0.02
+        # A draw exactly on the edge, as float32 can round one, and the opposite edge, far from the policy.
+        for value in (0.0, 1.0):
+            edge = {"command": targets["command"], "target": torch.full_like(targets["target"], value)}
+            assert torch.isfinite(distribution.logp(edge)).all()
+        logp = distribution.logp(targets)
+        entropy = distribution.entropy()
+        kl = distribution.kl(DISTRIBUTION_CLASS.from_logits(logits(0.0, 0.0, samples=1000)))
+        assert torch.isfinite(logp).all() and torch.isfinite(entropy).all() and torch.isfinite(kl).all()
+        (logp.sum() + entropy.sum() + kl.sum()).backward()
+        assert torch.isfinite(output.grad).all()
+    # The certainty is bounded: the target's entropy has a floor.
+    assert target_entropy(distribution).min() > -20.0
 
-    assert target_entropy(0.0) > target_entropy(-2.0)  # spreading over the map raises it
-    assert target_entropy(0.0) > target_entropy(np.log(5.0))  # piling at the edges lowers it
-    assert target_entropy(0.0) < 0.0  # on a map of side 1, at most log(1) = 0 per dimension
+
+def test_the_target_entropy_is_largest_for_a_target_spread_over_the_map():
+    # α = β = 1 (a, b → -∞) is uniform: on a map of side 1, log(1) = 0 per dimension, the most there is.
+    uniform = float(target_entropy(DISTRIBUTION_CLASS.from_logits(logits(-30.0, -30.0))).mean())
+    assert abs(uniform) < 1e-4
+    assert float(target_entropy(DISTRIBUTION_CLASS.from_logits(logits(0.0, 0.0))).mean()) < uniform
+    assert float(target_entropy(DISTRIBUTION_CLASS.from_logits(logits(5.0, 5.0))).mean()) < float(
+        target_entropy(DISTRIBUTION_CLASS.from_logits(logits(0.0, 0.0))).mean()
+    )
 
 
 def test_the_kl_is_zero_between_equal_distributions_and_positive_otherwise():

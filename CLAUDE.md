@@ -49,7 +49,9 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
 ## Decisions that shape the code
 - No unit type one-hot in the observation (user's choice, 2026-10-23): a unit is known by its chassis and weapons,
   every unit uses the same policy, the observation has the same size in every scenario.
-- The target point is a Gaussian squashed into the map (BeyondAllReasonModule, _BoundedTarget, since 2026-10-25).
+- The target point is one Beta per coordinate scaled to the map (BeyondAllReasonModule, _BetaTarget, since
+  2026-12-09; α, β = 1 + softplus, at most 1000: no parameter goes to infinity). The Gaussian squashed by tanh before
+  it (2026-10-25) was removed without compatibility: the checkpoints exported with it are no longer played correctly.
 - The commander keeps "fight" (the user's choice): under it, a builder attacks enemies within ~450 elmos first, and
   repairs or reclaims only when none is near (CBuilderCAI::ExecuteFight). units.armada.commander is armcom; the old
   units...t1.commander was the decoy (armdecom), now decoy_commander. The user does not see the attack orders' aim as a
@@ -62,6 +64,11 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   architecture changes in place. The observation is versioned instead (ObservationConfiguration.version 1, 2, 3; frozen
   by tests of the environment) and chosen per team (Agent(observation=...)); a checkpoint without exported policy is
   refused by Checkpoint.
+- The ONNX ends at the action (decided with the user, 2026-12-09): observation -> deterministic action (the command's
+  argmax, the target's mean), the distribution inside it, no exploration; Checkpoint plays it as it is (no
+  `deterministic` option anymore), so a distribution changed later breaks no exported policy. The 70 policies exported
+  before were converted by scripts/convert_exported_policies.py (to run on each machine for its own folder, then
+  delete).
 - Observation version 3 and the alliance architecture (2026-11-28): keys actor_* and critic_* (context, command_mask,
   terrain shared), each enemy alliance in its own lists (maximum_enemy_alliances slots), is_vital, the counts of every
   list taken before truncation, the critic seen from no unit. The module reads version 3 only: the configurations in

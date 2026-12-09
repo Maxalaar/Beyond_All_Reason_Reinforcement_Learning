@@ -85,7 +85,6 @@ def main() -> None:
     parser.add_argument("--scenario", help="A scenario of beyond_all_reason_environment.scenarios, instead of the one")
     parser.add_argument("--episodes", type=int, default=100, help="In all, whatever --swap_sides")
     parser.add_argument("--environment_runners", type=int, default=2, help="Engines playing at the same time")
-    parser.add_argument("--deterministic", action="store_true", help="The most likely action instead of a draw")
     parser.add_argument("--game_speed", type=float, help="Shows the games in the game window, at this speed")
     parser.add_argument(
         "--environment_configuration",
@@ -99,12 +98,6 @@ def main() -> None:
     configuration = experimentation_configuration.environment_configuration["configuration"]
     scenario = configuration.game.scenario if arguments.scenario is None else getattr(scenarios, arguments.scenario)
     teams = [team_controller(team) for team in arguments.teams]
-    teams = [
-        dataclasses.replace(team, deterministic=True)
-        if arguments.deterministic and isinstance(team, Checkpoint)
-        else team
-        for team in teams
-    ]
     counted = next((index for index, team in enumerate(teams) if isinstance(team, Checkpoint)), None)
     if counted is None:
         raise ValueError("no checkpoint among --teams: scripted teams alone play with run.py of the environment")

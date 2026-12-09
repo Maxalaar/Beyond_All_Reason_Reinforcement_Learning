@@ -125,7 +125,7 @@ until the alliance summary makes one token of them (next page). $K$ = queries pe
   edge((3, 6), (3, 7), "->", snap-to: (<transformer>, <embedding>)),
   node(
     enclose: ((2, 8), (4, 8)), name: <action-mlp>, fill: head-colour, stroke: 0.6pt, corner-radius: 3pt,
-    span[action MLP, command and target point: unchanged],
+    span[action MLP; command: unchanged; target point (since 2026-12-09): a Beta per coordinate, $alpha, beta = 1 + "softplus" <= 1000$],
   ),
   edge((3, 7), (3, 8), "->", snap-to: (<embedding>, <action-mlp>)),
 ))

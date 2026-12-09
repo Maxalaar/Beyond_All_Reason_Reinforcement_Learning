@@ -19,8 +19,8 @@ Actor (one unit's decision):
 
     Action heads:
         command  logits, masked by command_mask → Categorical
-        target   (μ_x, μ_z, log_σ_x, log_σ_z) → Gaussian squashed into the target space (a point of the map): every
-                 draw is a real map point, see _BoundedTarget
+        target   (a_x, a_z, b_x, b_z) → α = 1 + softplus(a), β = 1 + softplus(b), capped → one Beta per
+                 coordinate, scaled to the target space (a point of the map), see _BetaTarget.
 
 Centralized critic: CentralizedCritic (its own weights, from no unit; centralized_critic.py).
 
@@ -61,8 +61,8 @@ from ray.rllib.core.columns import Columns
 from ray.rllib.core.distribution.torch.torch_distribution import (
     TorchCategorical,
     TorchDeterministic,
+    TorchDistribution,
     TorchMultiDistribution,
-    TorchSquashedGaussian,
 )
 from ray.rllib.core.learner.utils import make_target_network
 from ray.rllib.core.rl_module.apis import (
@@ -72,7 +72,6 @@ from ray.rllib.core.rl_module.apis import (
     ValueFunctionAPI,
 )
 from ray.rllib.core.rl_module.torch import TorchRLModule
-from ray.rllib.models.torch.torch_distributions import TorchDistribution
 from ray.rllib.utils.annotations import override
 
 from beyond_all_reason_reinforcement_learning.architecture.alliance_summary import (
@@ -91,10 +90,6 @@ SELF, ALLY_ALLIANCE, ENEMY_ALLIANCE, CONTEXT, TERRAIN = range(5)
 QUERY_LISTS = ("ally_units", "ally_buildings", "enemy_units", "enemy_buildings")
 
 
-# Draws of the target's Gaussian that estimate the entropy of its squashed distribution, for each sample.
-_ENTROPY_DRAWS = 8
-
-
 class _PerSampleDeterministic(TorchDeterministic):
     """A deterministic action has log-probability 0, one value per sample. RLlib's TorchDeterministic keeps the
     action dimensions ((B, 2) for the target), which TorchMultiDistribution.logp cannot add to the command's (B,)."""
@@ -103,49 +98,77 @@ class _PerSampleDeterministic(TorchDeterministic):
         return torch.zeros(self.loc.shape[:1], device=self.loc.device)
 
 
-class _BoundedTarget(TorchSquashedGaussian):
-    """The target point: a Gaussian squashed by tanh into [low, high] (the map), so that every draw is a map point.
+# The largest α and β of the target's Beta: the policy's certainty stays finite (a standard deviation of ~1.6 % of
+# the map's side at its middle, α = β = 500; ~0.1 % at an edge, α = 1, β = 1000).
+TARGET_CONCENTRATION_MAXIMUM = 1000.0
+# How far from the bounds a target is read: a Beta of α > 1 has density 0 at 0, and a draw rounded to the bound in
+# float32 would have a log-probability of -inf.
+_BOUND_MARGIN = 1e-6
 
-    With RLlib's default for a Box space, a Gaussian whose draws the environment clipped to the map, the policy of
-    combined_arms_attack_nearest_ppo drifted to a mean of (-4.4, -4.3) and a standard deviation of ~5 (97 % of the draws
-    off the map, clipped to its corner (0, 0)): once off the map, a wider distribution no longer changed the action
-    played, so nothing held its spread, and the entropy grew with it.
 
-    RLlib's TorchSquashedGaussian has no entropy and no KL, which PPO needs:
-        KL       the Gaussians' (the squashing is a bijection, which keeps the KL);
-        entropy  of the squashed distribution, estimated from _ENTROPY_DRAWS draws: the Gaussian's entropy plus the
-                 mean log-derivative of the squashing. Not the Gaussian's alone: it grows without end with the
-                 spread, while the squashed distribution's falls once its draws pile at the map edges.
+class _BetaTarget(TorchDistribution):
+    """The target point: one Beta per coordinate, scaled to [low, high] (the map). Every draw is a map point, and the
+    edge is reached with finite parameters: no parameter can go to infinity. Until 2026-12-09, a Gaussian squashed by
+    tanh, whose mean nothing bounded: the map edge is the tanh's infinity, and PPO large machine version_0's entropy fell
+    to -22 before its KL and entropy became NaN (2026-12-06, documentation/experiments.md).
+
+    α = 1 + softplus(a), β = 1 + softplus(b), at most TARGET_CONCENTRATION_MAXIMUM: above 1, a bell (or a slope to an
+    edge), never the U of α, β < 1 whose density is infinite at the bounds. Entropy and KL: PyTorch's exact ones, plus
+    the scaling's log(high - low) for the entropy. The classic distribution of bounded actions for PPO (Chou, Maturana
+    and Scherer, 2017).
     """
 
-    def entropy(self) -> torch.Tensor:
-        draws = self._dist.rsample((_ENTROPY_DRAWS,))
-        # log of d/dx [(tanh(x) + 1) / 2 * (high - low) + low] = log((high - low) / 2) + log(1 - tanh(x)²), written
-        # log(1 - tanh(x)²) = 2 (log 2 - x - softplus(-2x)) to stay finite for large |x|.
-        log_derivative = math.log((self.high - self.low) / 2) + 2 * (
-            math.log(2) - draws - nn.functional.softplus(-2 * draws)
-        )
-        return self._dist.entropy().sum(-1) + log_derivative.sum(-1).mean(0)
+    def __init__(self, concentration1: torch.Tensor, concentration0: torch.Tensor, low: float, high: float):
+        self.low, self.high = low, high
+        super().__init__(concentration1=concentration1, concentration0=concentration0)
 
-    def kl(self, other: "_BoundedTarget") -> torch.Tensor:
+    def _get_torch_distribution(self, concentration1, concentration0) -> torch.distributions.Distribution:
+        return torch.distributions.Beta(concentration1, concentration0, validate_args=False)
+
+    def _scale(self, unit: torch.Tensor) -> torch.Tensor:
+        return self.low + (self.high - self.low) * unit
+
+    def sample(self, *, sample_shape=None) -> torch.Tensor:
+        return self._scale(self._dist.sample(sample_shape if sample_shape is not None else torch.Size()))
+
+    def rsample(self, *, sample_shape=None) -> torch.Tensor:
+        return self._scale(self._dist.rsample(sample_shape if sample_shape is not None else torch.Size()))
+
+    def logp(self, value: torch.Tensor, **kwargs) -> torch.Tensor:
+        unit = ((value - self.low) / (self.high - self.low)).clamp(_BOUND_MARGIN, 1 - _BOUND_MARGIN)
+        return (self._dist.log_prob(unit) - math.log(self.high - self.low)).sum(-1)
+
+    def entropy(self) -> torch.Tensor:
+        return (self._dist.entropy() + math.log(self.high - self.low)).sum(-1)
+
+    def kl(self, other: "_BetaTarget") -> torch.Tensor:
         return torch.distributions.kl_divergence(self._dist, other._dist).sum(-1)
 
     def to_deterministic(self) -> TorchDeterministic:
-        # The squashed mean: RLlib's would give the Gaussian's, off the map.
-        return TorchDeterministic(loc=self._squash(self.loc))
+        # The mean: defined for every α, β (the mode is not, at α = β = 1).
+        return TorchDeterministic(loc=self._scale(self._dist.mean))
+
+    @staticmethod
+    def required_input_dim(space, **kwargs) -> int:
+        return int(np.prod(space.shape) * 2)
+
+    @classmethod
+    def from_logits(cls, logits: torch.Tensor, low: float = 0.0, high: float = 1.0, **kwargs) -> "_BetaTarget":
+        concentrations = (1 + nn.functional.softplus(logits)).clamp(max=TARGET_CONCENTRATION_MAXIMUM)
+        concentration1, concentration0 = concentrations.chunk(2, dim=-1)
+        return cls(concentration1, concentration0, low, high)
 
 
 def action_distribution_class(action_space) -> type[TorchMultiDistribution]:
-    """The distribution of an action {"command": Discrete, "target": Box}: categorical command, bounded target.
-
-    Its to_deterministic gives one log-probability per sample, usable without exploration (evaluation, display).
-    """
+    """The distribution of an action {"command": Discrete, "target": Box}: categorical command, Beta target bounded
+    to its Box (_BetaTarget). Its to_deterministic gives one log-probability per sample, usable without exploration
+    (evaluation, display)."""
     target_space = action_space["target"]
     low, high = float(target_space.low.min()), float(target_space.high.max())
     if not (np.all(target_space.low == low) and np.all(target_space.high == high)):
         raise ValueError(f"the target needs the same bounds on every dimension: {target_space}")
 
-    class Target(_BoundedTarget):
+    class Target(_BetaTarget):
         @classmethod
         def from_logits(cls, logits: torch.Tensor, **kwargs) -> "Target":
             return super().from_logits(logits, low=low, high=high, **kwargs)
