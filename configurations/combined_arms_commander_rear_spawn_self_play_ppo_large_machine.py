@@ -176,8 +176,9 @@ configuration.stopping_criterion = None
 # Every 10 iterations: no restart for the RAM is expected here, and a checkpoint with its ONNX export takes ~15 s.
 configuration.checkpoint_frequency = 10
 # Tune resumes the trial from its last checkpoint after a failure (a worker killed for the memory, an engine lost),
-# up to 100 times over the whole training.
-configuration.maximum_trial_failures = 100
+# up to 5 times over the whole training: version_0 diverged, and its 100 restarts from the same broken checkpoint each
+# diverged again (training.log 11 GB, 2026-12-07).
+configuration.maximum_trial_failures = 5
 # Each checkpoint with its policy exported to ONNX, playable whatever the code becomes (Checkpoint).
 configuration.export_policies_at_checkpoint = True
 configuration.number_checkpoint_to_keep = 10
