@@ -36,13 +36,18 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   documentation/architecture.pdf (typst compile documentation/architecture.typ): the network since 2026-11-28, then
   the one before. Keep them up to date rather than adding experiment history here.
 - `./run.sh <script>` runs python in the conda environment, activated or not.
-- Monitoring (decided with the user, 2026-11-29): Trackio, `python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py`
-  from this folder shows every training of experiments/ on one page; this project's curves in monitoring/curves.py.
-  MLflow was tried and removed (the user found Trackio much clearer). Its cache is in ~/.cache/trackio/<project>, out
-  of experiments/.
+- Monitoring (decided with the user, 2026-12-10): `python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py`
+  from this folder shows every training of experiments/ in TensorBoard here (light theme);
+  `python ../Maxalaar_Reinforcement_Learning/scripts/synchronize.py` does, every 10 minutes, Hugging Face (below) then
+  the private Weights & Biases project maxalaar/Beyond_All_Reason_Reinforcement_Learning (each machine sends its own
+  trainings; wandb login done on marrvin, where it runs detached, log in
+  ~/.cache/maxalaar_reinforcement_learning/synchronization/Beyond_All_Reason_Reinforcement_Learning.log). The same
+  curves on both, sections ranked 1_learning, 2_environment (episode and victories), 3_performance; this project's in
+  monitoring/curves.py. Trackio was dropped (its page lagged at each action), MLflow twice (too many options, its view
+  cannot be fixed by a link); a Hugging Face Space for TensorBoard needs a PRO subscription. The W&B account was moved
+  to the Free plan by the user (its Pro trial had expired).
 - Two machines (2026-12-04): experiments/ shared through a private Hugging Face dataset
-  (<account>/Beyond_All_Reason_Reinforcement_Learning_experiments), by the library's scripts/synchronize_experiments.py,
-  run by hand: curves, parameters, exported policies, evaluations, not the rest of the checkpoints. experiments/<machine>/<configuration>/... (decided with the user, 2026-12-04): the machine is its host name in
+  (<account>/Beyond_All_Reason_Reinforcement_Learning_experiments), by the library's scripts/synchronize.py: curves, parameters, exported policies, evaluations, not the rest of the checkpoints. experiments/<machine>/<configuration>/... (decided with the user, 2026-12-04): the machine is its host name in
   lower case (marrvin: the 40-thread machine; ultralisk: the user's own), the library adds it; Hugging Face has the
   same layout, each machine sends its own folder and receives the others'. Not via GitHub.
 

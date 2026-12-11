@@ -1,5 +1,6 @@
-"""What this project adds to the monitoring page (Maxalaar_Reinforcement_Learning's scripts/monitoring.py, which reads
-monitoring/curves.py of the repository it runs from): curve name -> function of a training iteration's result (a line
+"""What this project adds to the monitoring pages (Maxalaar_Reinforcement_Learning's monitoring/curves.py, which reads
+monitoring/curves.py of the repository it runs from: TensorBoard here by scripts/monitoring.py, Weights & Biases online
+by scripts/synchronize.py): curve name -> function of a training iteration's result (a line
 of result.json) giving a number, or None when the result has none. The part of the name before "/" is the section of
 the page. Plain python: the monitoring runs it without this repository's packages."""
 
@@ -17,7 +18,7 @@ def _draw_rate(result: dict):
 
 curves = {
     # VictoryCallback, over the last 100 episodes of each env runner, seen from the first team.
-    "beyond_all_reason/victory_rate": lambda result: _runners(result).get("victory_rate"),
-    "beyond_all_reason/defeat_rate": lambda result: _runners(result).get("defeat_rate"),
-    "beyond_all_reason/draw_rate": _draw_rate,
+    "environment/victory_rate": lambda result: _runners(result).get("victory_rate"),
+    "environment/defeat_rate": lambda result: _runners(result).get("defeat_rate"),
+    "environment/draw_rate": _draw_rate,
 }

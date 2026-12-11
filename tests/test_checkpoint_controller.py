@@ -192,7 +192,7 @@ def test_a_team_is_a_scripted_controller_a_checkpoint_or_the_latest_of_a_trainin
 
 
 def test_a_checkpoint_received_from_another_machine_holds_its_policies_only(tmp_path):
-    # synchronize_experiments.py sends the exported policies, not RLlib's files.
+    # synchronize.py sends the exported policies, not RLlib's files.
     checkpoint = tmp_path / "version_4" / "trial_a" / "checkpoint_000469"
     exported_checkpoint(checkpoint, ObservationConfiguration())
     (checkpoint / CHECKPOINT_FILE).unlink()

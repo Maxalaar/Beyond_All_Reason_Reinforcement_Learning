@@ -15,7 +15,7 @@ from maxalaar_reinforcement_learning.training.build_algorithm_configuration impo
 from maxalaar_reinforcement_learning.utilities.save.get_configuration_class import get_configuration_class  # noqa: E402
 
 CONFIGURATIONS = Path(__file__).resolve().parents[1] / "configurations"
-# What this project adds to the monitoring page (Maxalaar_Reinforcement_Learning's scripts/monitoring.py).
+# What this project adds to the monitoring pages (Maxalaar_Reinforcement_Learning's monitoring/curves.py).
 MONITORING_CURVES = CONFIGURATIONS.parent / "monitoring" / "curves.py"
 
 
@@ -41,6 +41,6 @@ def test_the_monitoring_curves_read_a_result():
     curves = namespace["curves"]
     result = {"env_runners": {"victory_rate": 0.5, "defeat_rate": 0.4}}
     assert {name: function(result) for name, function in curves.items()} == pytest.approx(
-        {"beyond_all_reason/victory_rate": 0.5, "beyond_all_reason/defeat_rate": 0.4, "beyond_all_reason/draw_rate": 0.1}
+        {"environment/victory_rate": 0.5, "environment/defeat_rate": 0.4, "environment/draw_rate": 0.1}
     )
-    assert curves["beyond_all_reason/draw_rate"]({}) is None
+    assert curves["environment/draw_rate"]({}) is None

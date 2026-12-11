@@ -23,7 +23,7 @@ from beyond_all_reason_environment.reinforcement_learning_environment_configurat
 from ray.rllib.utils.serialization import gym_space_from_dict
 
 # What marks a folder as a checkpoint, and where it keeps its exported policies (policy_export.py). A checkpoint
-# received from another machine (scripts/synchronize_experiments.py of Maxalaar_Reinforcement_Learning) holds its
+# received from another machine (scripts/synchronize.py of Maxalaar_Reinforcement_Learning) holds its
 # exported policies only, without RLlib's files: it is a checkpoint too.
 CHECKPOINT_FILE = "rllib_checkpoint.json"
 POLICIES = "policies"

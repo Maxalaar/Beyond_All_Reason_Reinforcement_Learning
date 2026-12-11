@@ -76,17 +76,19 @@ python scripts/play_games.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
     --teams experiments/<machine>/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_4 AttackNearest
 
-# Every training of experiments/ on one page in the browser (Trackio), read again every minute; Ctrl+C stops it.
-# Trackio installed here (pip install trackio==0.45.1) or in a conda environment Trackio_Interface. --share: a public
-# address too (gradio.live), for another computer. The Beyond All Reason section of the page: monitoring/curves.py
+# Every training of experiments/ on one page: TensorBoard here (light theme), read again every minute; Ctrl+C stops
+# it. Once: pip install -e "../Maxalaar_Reinforcement_Learning[monitoring]". The Beyond All Reason curves of the page:
+# monitoring/curves.py
 python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py
 
-# The results shared between machines (curves, parameters, exported policies, evaluations; not the rest of the
-# checkpoints) through a private Hugging Face dataset, <account>/Beyond_All_Reason_Reinforcement_Learning_experiments:
-# sends what changed here, receives what changed elsewhere. Once: pip install -e "../Maxalaar_Reinforcement_Learning[synchronization]"
-# and hf auth login. The layout of experiments/, one folder per machine: this one's
-# sent, the others' received.
-python ../Maxalaar_Reinforcement_Learning/scripts/synchronize_experiments.py
+# Every 10 minutes (--once: one time), until Ctrl+C:
+# - the results shared between machines (curves, parameters, exported policies, evaluations; not the rest of the
+#   checkpoints) through a private Hugging Face dataset, <account>/Beyond_All_Reason_Reinforcement_Learning_experiments:
+#   sends what changed here, receives what changed elsewhere. The layout of experiments/, one folder per machine;
+# - the curves of this machine's trainings sent to the private Weights & Biases project
+#   <account>/Beyond_All_Reason_Reinforcement_Learning, the same as the page here.
+# Once: pip install -e "../Maxalaar_Reinforcement_Learning[synchronization]", hf auth login and wandb login.
+python ../Maxalaar_Reinforcement_Learning/scripts/synchronize.py
 
 pytest                                              # tests, without the engine
 ```
