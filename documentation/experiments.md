@@ -148,6 +148,15 @@ runs of a few minutes to size it, then the trainings below.
   2026-12-09 the target is a Beta per coordinate (_BetaTarget, its parameters capped), the squashed Gaussian removed.
   Seen in its exported policies (2026-12-09): checkpoint_000287 and checkpoint_000288 give target means of 19 to 42
   before tanh (the edge from ~3) and NaN; the 8 before them play.
+- PPO large machine version_1 (from 2026-12-09 19:34, marrvin): the same configuration, the target a Beta,
+  maximum_trial_failures 5. In its first 870 iterations: no NaN, no restart; entropy 1.5 → -0.9, falling slowly
+  (version_0: -7.5 at iteration 650; the two distributions' entropies are not comparable in level); explained variance
+  0.8 from iteration ~200 (version_0: ~400); but team 0's self-play victories stay at 32-38 % from iteration ~100,
+  where version_0 and the Ultralisk versions stayed near 50 % (the Beta is mirror-symmetric, the map too; not
+  explained). checkpoint_000095 (iteration ~950, 2026-12-10) against AttackNearest, 100 games, half on each side
+  (`version_1/evaluations/checkpoint_000095_against_attack_nearest_2026-12-10.log`): **84 % victories, 16 % defeats**,
+  the best measured (version_4: 76.5 %, version_0's checkpoint_000236: 74 %); 78 % as team 0, 90 % as team 1, the same
+  side as the self-play's.
 
 ## Earlier experiments
 
