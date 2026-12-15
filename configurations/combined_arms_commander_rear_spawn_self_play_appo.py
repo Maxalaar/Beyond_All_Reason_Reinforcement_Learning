@@ -20,7 +20,7 @@ What to watch, besides PPO's: learners/shared_policy/group_rho_truncated_fractio
 alliance's is a product of up to 19 ratios) and vf_explained_var.
 
 Usage (from this repository root):
-    python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
+    python ../Maxalaar_Reinforcement_Learning/scripts/train.py \
         --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_appo.py
 """
 

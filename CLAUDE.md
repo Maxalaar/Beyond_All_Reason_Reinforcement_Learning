@@ -37,7 +37,8 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   the one before. Keep them up to date rather than adding experiment history here.
 - `./run.sh <script>` runs python in the conda environment, activated or not.
 - Monitoring (decided with the user, 2026-12-10): `python ../Maxalaar_Reinforcement_Learning/scripts/monitoring.py`
-  from this folder shows every training of experiments/ in TensorBoard here (light theme);
+  from this folder shows every training of experiments/ in TensorBoard here (light theme), and this machine's
+  resources (section 4_machine, every 5 s, since 2026-12-15);
   `python ../Maxalaar_Reinforcement_Learning/scripts/synchronize.py` does, every 10 minutes, Hugging Face (below) then
   the private Weights & Biases project maxalaar/Beyond_All_Reason_Reinforcement_Learning (each machine sends its own
   trainings; wandb login done on marrvin, where it runs detached, log in

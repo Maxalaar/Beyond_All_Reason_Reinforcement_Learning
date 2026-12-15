@@ -62,11 +62,11 @@ them in the conda environment without activating it (`./run.sh scripts/play_game
 ```bash
 # Train the current experiment: a new version_N (Ray kills a worker beyond ray_memory_usage_threshold, Tune resumes
 # the trial from its last checkpoint: maximum_trial_failures, both in the configuration)
-python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
+python ../Maxalaar_Reinforcement_Learning/scripts/train.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py
 
 # Resume a version
-python ../Maxalaar_Reinforcement_Learning/scripts/continue_reinforcement_learning_training.py \
+python ../Maxalaar_Reinforcement_Learning/scripts/continue_training.py \
     --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
     --reinforcement_learning_path experiments/<machine>/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
 

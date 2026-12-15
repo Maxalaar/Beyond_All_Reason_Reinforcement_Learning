@@ -12,7 +12,7 @@ comments were made without it.
 On the 31 GB machine, an iteration took ~80 s: ~45 s of sampling with 2 runners, ~30 s of learning.
 
 Usage (from this repository root):
-    python ../Maxalaar_Reinforcement_Learning/scripts/reinforcement_learning_training.py \
+    python ../Maxalaar_Reinforcement_Learning/scripts/train.py \
         --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo_large_machine.py \
         [--initialization_checkpoint_path <checkpoint>]
 """
