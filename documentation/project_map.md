@@ -26,7 +26,7 @@ environment `Beyond_All_Reason_Reinforcement_Learning` (`./run.sh` activates it)
 | `scripts/play_games.py` | games between checkpoints, trainings (`version_N`: its latest checkpoint) and scripted controllers, without RLlib; `--swap_sides`, `--game_speed` for the window; a checkpoint plays its most likely action |
 | `run.sh` | `./run.sh <script> ...`: python in the conda environment, activated or not |
 | `tests/` | `pytest`, without the engine |
-| `documentation/` | this file, [experiments.md](experiments.md) (every training and its results), [architecture.pdf](architecture.pdf) (`typst compile documentation/architecture.typ`; `diagram_style.typ` its style) |
+| `documentation/` | this file, [installation.md](installation.md), [experiments.md](experiments.md) (every training and its results), [architecture.pdf](architecture.pdf) (`typst compile documentation/architecture.typ`; `diagram_style.typ` its style) |
 | `videos/` | the recordings of `play_games.py` (`"video": true`) |
 | `CLAUDE.md` | conventions and decisions, for Claude Code |
 

@@ -6,7 +6,7 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
 ## Conventions
 - Discuss with the user in French. Names in full, no acronyms in file, folder and identifier names.
 - Conda environment `Beyond_All_Reason_Reinforcement_Learning`, where trainings run: this package, the environment and
-  the library installed with `pip install -e` (see README.md). On NixOS only, the conda variable
+  the library installed with `pip install -e` (see documentation/installation.md). On NixOS only, the conda variable
   `TORCH_DISABLE_NATIVE_JIT=1` (see the library's CLAUDE.md). The library's own environment has no Beyond All Reason
   package (the user's rule: it knows no game).
 - Scripts run from this repository root (experiments/ is relative to the working directory); trainings use the
