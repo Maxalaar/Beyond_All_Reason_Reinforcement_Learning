@@ -15,8 +15,8 @@ Two checkpoints, half of the games on each side so that an advantage of a side d
 The observation and actions must be those the checkpoints were trained on (the shapes are checked). --scenario puts
 another scenario of the catalogue (beyond_all_reason_environment.scenarios) in the configuration, with as many teams.
 To watch the games in the game window: --game_speed 4 (a multiple of real time); --environment_configuration adds
-entries for the window, as JSON (see RayMultiAgentEnvironment): '{"interface": "cinematic", "video": true}' records into
-videos/<experimentation name>_<n>.mp4.
+entries for the window, as JSON (see RayMultiAgentEnvironment): '{"interface": "cinematic", "video": true}' records each game
+into videos/<experimentation name>_<date and time>.mp4, at real time.
 """
 
 import argparse

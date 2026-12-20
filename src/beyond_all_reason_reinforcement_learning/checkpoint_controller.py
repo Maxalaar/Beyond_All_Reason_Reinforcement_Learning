@@ -166,7 +166,15 @@ def team_controller(team: str) -> Controller:
     path = Path(team)
     if (path / CHECKPOINT_FILE).exists() or (path / POLICIES).is_dir():
         return Checkpoint(path)
-    checkpoints = sorted(path.glob("*/checkpoint_*"), key=lambda checkpoint: checkpoint.name)
+    # Only the trial's checkpoint folders: evaluations/ holds logs named checkpoint_N_against_...
+    checkpoints = sorted(
+        (
+            checkpoint
+            for checkpoint in path.glob("*/checkpoint_*")
+            if (checkpoint / CHECKPOINT_FILE).exists() or (checkpoint / POLICIES).is_dir()
+        ),
+        key=lambda checkpoint: checkpoint.name,
+    )
     if not checkpoints:
         raise ValueError(
             f"{team} is neither a controller of beyond_all_reason_environment nor a checkpoint or training"

@@ -6,8 +6,8 @@ falls back to defaults if absent. A ``render_mode`` in env_config (any value, as
 opens the game window, like the Godot environments, at ``env_config["game_speed"]`` (a multiple of real time) or at
 the graphical speed (real time); in the window, Alt+= and Alt+- change it. The other keys named like a field of
 GraphicsConfiguration set it for the window: interface ("complete", "reduced", "cinematic"), hidden_widgets,
-video_path (record a video), video_frame_rate... ``"video": true`` records into videos/<experimentation_name>_<n>.mp4
-(n following the videos already there; experimentation_name: given by display_episodes.py, "video" otherwise),
+video_path (record a video), video_frame_rate... ``"video": true`` records each game into
+videos/<experimentation_name>_<date and time>.mp4 (experimentation_name: given by display_episodes.py, "video" otherwise),
 relative to the working directory (the repository root). From display_episodes.py:
 ``--environment_configuration '{"game_speed": 2, "interface": "cinematic", "video": true}'``.
 
@@ -44,7 +44,7 @@ from beyond_all_reason_environment.reinforcement_learning_environment import Rei
 from beyond_all_reason_environment.reinforcement_learning_environment_configuration import (
     ReinforcementLearningEnvironmentConfiguration,
 )
-from beyond_all_reason_environment.video_recording import next_video_path
+from beyond_all_reason_environment.video_recording import dated_video_path
 from gymnasium import spaces
 from ray.rllib import MultiAgentEnv
 
@@ -71,7 +71,7 @@ def window_configuration(
     }
     if env_config.get("video") and "video_path" not in graphics:
         name = env_config.get("experimentation_name") or "video"
-        graphics["video_path"] = next_video_path(VIDEOS_DIRECTORY, name)
+        graphics["video_path"] = dated_video_path(VIDEOS_DIRECTORY, name)
     engine = configuration.engine
     return replace(
         configuration,

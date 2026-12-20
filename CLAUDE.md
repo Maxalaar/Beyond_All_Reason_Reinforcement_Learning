@@ -48,7 +48,10 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   cannot be fixed by a link); a Hugging Face Space for TensorBoard needs a PRO subscription. The W&B account was moved
   to the Free plan by the user (its Pro trial had expired).
 - Two machines (2026-12-04): experiments/ shared through a private Hugging Face dataset
-  (<account>/Beyond_All_Reason_Reinforcement_Learning_experiments), by the library's scripts/synchronize.py: curves, parameters, exported policies, evaluations, not the rest of the checkpoints. experiments/<machine>/<configuration>/... (decided with the user, 2026-12-04): the machine is its host name in
+  (<account>/Beyond_All_Reason_Reinforcement_Learning_experiments), by the library's scripts/synchronize.py: curves, parameters, exported policies, evaluations, not the rest of the checkpoints.
+  Hugging Face and Weights & Biases are a copy of each machine (decided with the user, 2026-12-15): what is deleted
+  here (Tune's purged checkpoints, a training version) is deleted there, a machine's own files win over what is online;
+  before, Hugging Face kept the policies of every purged checkpoint. A policy to keep must be kept on the machine. experiments/<machine>/<configuration>/... (decided with the user, 2026-12-04): the machine is its host name in
   lower case (marrvin: the 40-thread machine; ultralisk: the user's own), the library adds it; Hugging Face has the
   same layout, each machine sends its own folder and receives the others'. Not via GitHub.
 

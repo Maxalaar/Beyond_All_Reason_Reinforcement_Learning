@@ -157,6 +157,46 @@ runs of a few minutes to size it, then the trainings below.
   (`version_1/evaluations/checkpoint_000095_against_attack_nearest_2026-12-10.log`): **84 % victories, 16 % defeats**,
   the best measured (version_4: 76.5 %, version_0's checkpoint_000236: 74 %); 78 % as team 0, 90 % as team 1, the same
   side as the self-play's.
+  Stopped by the user on 2026-12-15 at iteration ~6820 (checkpoint_000682): no NaN and no restart in 5.6 days, entropy
+  -2.8 (flat from iteration ~4500), explained variance ~0.8, self-play victories of team 0 at 28-36 % to the end, RAM
+  +1 point per 4 h (62 % at most). From 2026-12-11 03:45 every export failed: the library's _export_in_process took a
+  new argument (formats) while the training ran, its spawned export process loading the new code; the 10 kept
+  checkpoints (673-682) exported afterwards with scripts/export_policies.py. checkpoint_000682 against AttackNearest,
+  100 games, half on each side, 16 environment runners
+  (`version_1/evaluations/checkpoint_000682_against_attack_nearest_2026-12-15.log`): **86 % victories, 14 % defeats**,
+  90 % as team 0, 82 % as team 1 (the side difference reversed from checkpoint_000095's: within the noise of 50 games),
+  games of 36 decisions (32 for checkpoint_000095).
+  The same checkpoint on combined_arms_commander_large_arena (57 units per side, 2048×2048, 4 game-minutes), 100
+  games, half on each side, its lists kept at 18 allies and 19 enemies (the observation it was trained on)
+  (`version_1/evaluations/checkpoint_000682_against_attack_nearest_large_arena_2026-12-15.log`): **86 % victories,
+  10 % defeats, 4 % draws**, 82 % as team 0, 90 % as team 1, games of 56 decisions. The reference of
+  combined_arms_commander_large_arena_self_play_ppo_large_machine, which starts from these weights.
+- PPO large arena, large machine (combined_arms_commander_large_arena_self_play_ppo_large_machine, marrvin): the
+  configuration above on combined_arms_commander_large_arena, from version_1's checkpoint_000682, the lists sized by
+  the game (56 allies, 57 enemies). version_0 (2026-12-15 18:02): every trial failed at its second iteration,
+  `ValueError: cannot convert float NaN to integer` in synchronous_parallel_sample, 4 times, stopped by hand (its folder
+deleted on marrvin, 2026-12-15). Not the
+  policy (no NaN in its losses nor gradients): RLlib's per-agent step count of an agent with no step in a sample is NaN
+  (the sum of no value), and a game here spans several samples of an env runner (~225 decisions per game, ~24 per env
+  runner and iteration), so the units dead in the previous one have none. Fixed in Maxalaar_Reinforcement_Learning
+  (patches/agent_steps_without_sample.py, such counts dropped). version_1 (from 2026-12-15 18:13), with the patch: the
+  weights loaded (entropy -2.44 and explained variance 0.98 at iteration 1); iterations 2-4 of ~80 s (sampling ~19 s,
+  learning ~60 s) against ~73 s in the arena (23 s, 49 s): the same agent steps per second in sampling, the learning
+  longer (lists 3 times longer); the first iteration (~130 s) includes the engines' start. Episodes of ~100 decisions,
+  RAM 57 %, GPU 6.8 GB.
+  checkpoint_000024 (iteration ~240, 2026-12-15) against its start, the arena's version_1 checkpoint_000682 (its
+  lists at 18 and 19), on the large arena, 100 games, half on each side, 8 environment runners beside the training
+  (`version_1/evaluations/checkpoint_000024_against_arena_version_1_checkpoint_000682_2026-12-15.log`): **52 %
+  victories, 48 % defeats, no draw**, 42 % as team 0, 62 % as team 1, games of 102 decisions: no difference yet
+  (± 10 points at 95 % over 100 games).
+  checkpoint_000074 (iteration ~740, 2026-12-16) against the same, the same way, 200 games
+  (`version_1/evaluations/checkpoint_000074_against_arena_version_1_checkpoint_000682_2026-12-16.log`): **58.5 %
+  victories, 40 % defeats, 1.5 % draws**, 48 % as team 0, 69 % as team 1, games of 103 decisions: better than its
+  start (± 7 points at 95 % over 200 games).
+  checkpoint_000320 (iteration ~3200, 2026-12-18) against the same, the same way, 200 games
+  (`version_1/evaluations/checkpoint_000320_against_arena_version_1_checkpoint_000682_2026-12-18.log`): **56 %
+  victories, 39 % defeats, 5 % draws**, 48 % as team 0 (10 % draws, games of 156 decisions), 64 % as team 1 (84
+  decisions): no gain since checkpoint_000074 (± 7 points), still better than its start.
 
 ## Earlier experiments
 
