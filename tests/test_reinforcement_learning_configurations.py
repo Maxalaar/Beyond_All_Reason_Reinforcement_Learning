@@ -1,5 +1,6 @@
 """The training configurations of configurations/ load (no engine, no training)."""
 
+import socket
 from pathlib import Path
 
 import pytest
@@ -19,12 +20,23 @@ CONFIGURATIONS = Path(__file__).resolve().parents[1] / "configurations"
 MONITORING_CURVES = CONFIGURATIONS.parent / "monitoring" / "curves.py"
 
 
+def _machine(checkpoint: Path) -> str:
+    """Whose training it is: experiments/<machine>/..."""
+    parts = Path(checkpoint).parts
+    assert parts[0] == "experiments", checkpoint
+    return parts[1]
+
+
 @pytest.mark.parametrize("path", sorted(CONFIGURATIONS.glob("*.py")), ids=lambda path: path.stem)
 def test_configurations_load(path: Path):
     configuration = get_configuration_class(str(path))
     assert isinstance(configuration, ExperimentationConfiguration)
-    build_algorithm_configuration(configuration)[1].validate()
     reinforcement_learning = configuration.reinforcement_learning_configuration
+    start = reinforcement_learning.initialization_checkpoint_path
+    if start is not None and not Path(start).exists() and _machine(start) != socket.gethostname().lower():
+        # A training's checkpoints stay on the machine that made them: the configuration is checked without it here.
+        reinforcement_learning.initialization_checkpoint_path = None
+    build_algorithm_configuration(configuration)[1].validate()
     if configuration.environment_configuration.get("terminate_dead_agents"):
         # A dead unit ends at once: only the critic per alliance gives it what follows its death.
         assert reinforcement_learning.group_critic
