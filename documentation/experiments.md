@@ -197,6 +197,12 @@ deleted on marrvin, 2026-12-15). Not the
   (`version_1/evaluations/checkpoint_000320_against_arena_version_1_checkpoint_000682_2026-12-18.log`): **56 %
   victories, 39 % defeats, 5 % draws**, 48 % as team 0 (10 % draws, games of 156 decisions), 64 % as team 1 (84
   decisions): no gain since checkpoint_000074 (± 7 points), still better than its start.
+- PPO large arena with a league (combined_arms_commander_large_arena_league_ppo_large_machine, marrvin): the
+  configuration above, from its version_1's checkpoint_000322, half of the games against the policy's earlier
+  checkpoints (the library's league/). version_0 (2026-12-20 16:25, 11 iterations, stopped by hand): a trial of the
+  league, not a training. No failure nor restart; batches of ~49700 agent steps, all the policy's; iterations 2-11 of
+  ~88 s (sampling ~28 s, learning ~60 s) against ~80 s without the league (19 s, 60 s); RAM 55 %; 10 to 17 games per
+  iteration. The league held one checkpoint (iteration 1): 34 of the last 50 games won against it.
 
 ## Earlier experiments
 
