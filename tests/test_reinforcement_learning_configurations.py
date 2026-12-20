@@ -28,7 +28,7 @@ def _machine(checkpoint: Path) -> str:
 
 
 @pytest.mark.parametrize("path", sorted(CONFIGURATIONS.glob("*.py")), ids=lambda path: path.stem)
-def test_configurations_load(path: Path):
+def test_configurations_load(path: Path, tmp_path: Path):
     configuration = get_configuration_class(str(path))
     assert isinstance(configuration, ExperimentationConfiguration)
     reinforcement_learning = configuration.reinforcement_learning_configuration
@@ -36,7 +36,7 @@ def test_configurations_load(path: Path):
     if start is not None and not Path(start).exists() and _machine(start) != socket.gethostname().lower():
         # A training's checkpoints stay on the machine that made them: the configuration is checked without it here.
         reinforcement_learning.initialization_checkpoint_path = None
-    build_algorithm_configuration(configuration)[1].validate()
+    build_algorithm_configuration(configuration, tmp_path)[1].validate()
     if configuration.environment_configuration.get("terminate_dead_agents"):
         # A dead unit ends at once: only the critic per alliance gives it what follows its death.
         assert reinforcement_learning.group_critic
