@@ -5,7 +5,7 @@
 //   - from 2026-11-08 to 2026-11-28 (observation versions 1 and 2; rear-spawn self-play version_2 and version_3), whose
 //     policies still play from their exported ONNX. Version_0 and version_1 (until 2026-11-08) had learned queries in
 //     place of the queries from the unit's token, the rest as this.
-// Sizes of configurations/combined_arms_commander_rear_spawn_self_play_ppo.py.
+// Sizes of configurations/rear_spawn_self_play_ppo.py.
 //
 // Compile:       typst compile documentation/architecture.typ
 // Live preview:  typst watch documentation/architecture.typ   (recompiles on every save; open the PDF beside it)

@@ -11,7 +11,9 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   package (the user's rule: it knows no game).
 - Scripts run from this repository root (experiments/ is relative to the working directory); trainings use the
   scripts of Maxalaar_Reinforcement_Learning (`python ../Maxalaar_Reinforcement_Learning/scripts/...`).
-- Configuration files define a variable named like the file.
+- Configuration files define a variable named like the file. Short names (decided with the user, 2026-12-21): the
+  scenario's line and what differs (rear_spawn_self_play, large_arena_self_play), PPO and marrvin by default (a suffix
+  otherwise: _appo, _ppo for the 31 GB machine); renamed with their folders in experiments/ on every machine.
 
 ## Repositories (decided with the user, 2026-10-22)
 - Three repositories side by side in the same parent folder (../), one direction of dependency:

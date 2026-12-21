@@ -46,12 +46,12 @@ hand.
 
 Usage (from this repository root): a new version, from scratch or from given weights,
     python ../Maxalaar_Reinforcement_Learning/scripts/train.py \
-        --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
+        --experimentation_configuration_file configurations/rear_spawn_self_play_ppo.py \
         [--initialization_checkpoint_path <checkpoint>]
 or the resume of a version:
     python ../Maxalaar_Reinforcement_Learning/scripts/continue_training.py \
-        --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
-        --reinforcement_learning_path experiments/<machine>/combined_arms_commander_rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
+        --experimentation_configuration_file configurations/rear_spawn_self_play_ppo.py \
+        --reinforcement_learning_path experiments/<machine>/rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
 """
 
 import torch.nn as nn
@@ -82,8 +82,8 @@ environment_configuration = ReinforcementLearningEnvironmentConfiguration(
     rewards=RewardWeights(damage_dealt=0.0, damage_received=0.0, kill=0.0, victory=1.0, defeat=-1.0),
 )
 
-combined_arms_commander_rear_spawn_self_play_ppo = ExperimentationConfiguration(
-    experimentation_name="combined_arms_commander_rear_spawn_self_play_ppo",
+rear_spawn_self_play_ppo = ExperimentationConfiguration(
+    experimentation_name="rear_spawn_self_play_ppo",
     environment_name="beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment",
     environment_configuration={
         "configuration": environment_configuration,
@@ -98,7 +98,7 @@ combined_arms_commander_rear_spawn_self_play_ppo = ExperimentationConfiguration(
 )
 
 # The reinforcement learning part, under a short name.
-configuration = combined_arms_commander_rear_spawn_self_play_ppo.reinforcement_learning_configuration
+configuration = rear_spawn_self_play_ppo.reinforcement_learning_configuration
 
 # ── Architecture ──────────────────────────────────────────────────────────────
 configuration.architecture = BeyondAllReasonModule
@@ -141,11 +141,11 @@ configuration.architecture_configuration = {
 }
 
 # ── Ray: an object store of 3 GB (/dev/shm); Ray's default, 30 % of the RAM, let it grow +0.5 GB/hour ────────
-combined_arms_commander_rear_spawn_self_play_ppo.ray_object_store_memory = 3 * 1024**3
+rear_spawn_self_play_ppo.ray_object_store_memory = 3 * 1024**3
 # Ray's memory monitor kills a worker beyond 91 % of the machine's memory (the desktop included; Ray's default 95 %
 # let the machine saturate): RLlib restarts a killed environment runner (its engines die with it), Tune resumes a
 # killed trial from its last checkpoint (maximum_trial_failures). The engines leak ~0.25 GB/h.
-combined_arms_commander_rear_spawn_self_play_ppo.ray_memory_usage_threshold = 0.91
+rear_spawn_self_play_ppo.ray_memory_usage_threshold = 0.91
 
 # ── Multi-agent: 38 agents per episode (19 per side), shared policy ───────────────────────────
 configuration.is_multi_agents = True
@@ -214,7 +214,7 @@ configuration.export_policies_at_checkpoint = True
 configuration.number_checkpoint_to_keep = 10
 configuration.checkpoint_score_attribute = None
 # display_episodes.py shows the latest checkpoint (it needs a metric to choose one).
-combined_arms_commander_rear_spawn_self_play_ppo.display_episodes_configuration.checkpoint_score_attribute = (
+rear_spawn_self_play_ppo.display_episodes_configuration.checkpoint_score_attribute = (
     "training_iteration"
 )
-combined_arms_commander_rear_spawn_self_play_ppo.display_episodes_configuration.checkpoint_score_order = "max"
+rear_spawn_self_play_ppo.display_episodes_configuration.checkpoint_score_order = "max"

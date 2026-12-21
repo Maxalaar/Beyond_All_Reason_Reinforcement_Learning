@@ -1,5 +1,13 @@
 # Experiments and their results
 
+Names shortened on 2026-12-21 (configurations and their folders in experiments/, on every machine):
+combined_arms_commander_rear_spawn_self_play_ppo_large_machine → rear_spawn_self_play,
+combined_arms_commander_rear_spawn_self_play_ppo → rear_spawn_self_play_ppo,
+combined_arms_commander_rear_spawn_self_play_appo(_trial_2026-12-03) → rear_spawn_self_play_appo(_trial_2026-12-03),
+combined_arms_commander_large_arena_self_play_ppo_large_machine → large_arena_self_play (its folder on marrvin renamed
+only when the league's training, which restarts from it, stops); the league's training keeps its long name until it
+stops. The logs and files inside the folders keep the old names.
+
 Every training, oldest first, with what it taught. The folders are in `experiments/<machine>/<configuration>/`, those of the configurations not used anymore in
 `legacy/experiments/` with their configurations in `legacy/configurations/` (not versioned; see
 [project_map.md](project_map.md)); the evaluations are `scripts/play_games.py` runs, their logs in the `evaluations/`
@@ -9,7 +17,7 @@ another checkpoint do.
 
 ## Summary of the rear-spawn self-play (the current line)
 
-`combined_arms_commander_rear_spawn_self_play_ppo`: a commander and combined arms per side, spawned at the rear of
+`rear_spawn_self_play_ppo`: a commander and combined arms per side, spawned at the rear of
 their half; the game ends when a commander dies.
 
 | Version | Dates | Observation, architecture | Iterations | Against AttackNearest | Head to head |
@@ -68,12 +76,12 @@ About 6 GB less, at the same time per iteration (~27 s). Its exported policy pla
 The same game on a machine of 40 threads (2 Xeon Silver 4114), 188 GB of RAM and a 24 GB GPU (Quadro P6000); short
 runs of a few minutes to size it, then the trainings below.
 
-- `combined_arms_commander_rear_spawn_self_play_ppo_large_machine`: PPO with 12 env runners, batches of 49152 agent
+- `rear_spawn_self_play`: PPO with 12 env runners, batches of 49152 agent
   steps, minibatches of 2048 (the same 240 gradient steps per iteration): ~415 agent steps per second, an iteration of
   ~107 s of which ~66 s of update, while the engines wait. 3 CPUs for the learner changed nothing: its work on CPU (the
   advantages per alliance) is sequential Python. The environment's HangTimeout went from 60 to 600 s, as the engines
   of cut games wait through the update. Measured before `terrain_once_per_alliance` was added to it (2026-12-03).
-- `combined_arms_commander_rear_spawn_self_play_appo`: APPO, sampling while learning, with the critic per alliance
+- `rear_spawn_self_play_appo`: APPO, sampling while learning, with the critic per alliance
   (V-trace once per alliance, the importance ratio of an alliance the product of its units'). Agent steps sampled per
   second, ~7 minutes each:
 
@@ -170,8 +178,8 @@ runs of a few minutes to size it, then the trainings below.
   games, half on each side, its lists kept at 18 allies and 19 enemies (the observation it was trained on)
   (`version_1/evaluations/checkpoint_000682_against_attack_nearest_large_arena_2026-12-15.log`): **86 % victories,
   10 % defeats, 4 % draws**, 82 % as team 0, 90 % as team 1, games of 56 decisions. The reference of
-  combined_arms_commander_large_arena_self_play_ppo_large_machine, which starts from these weights.
-- PPO large arena, large machine (combined_arms_commander_large_arena_self_play_ppo_large_machine, marrvin): the
+  large_arena_self_play, which starts from these weights.
+- PPO large arena, large machine (large_arena_self_play, marrvin): the
   configuration above on combined_arms_commander_large_arena, from version_1's checkpoint_000682, the lists sized by
   the game (56 allies, 57 enemies). version_0 (2026-12-15 18:02): every trial failed at its second iteration,
   `ValueError: cannot convert float NaN to integer` in synchronous_parallel_sample, 4 times, stopped by hand (its folder

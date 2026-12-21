@@ -5,11 +5,11 @@ Made for the self-play trainings, whose own victory rate (~50 %) says nothing of
 
 Examples (from this repository root):
     python scripts/play_games.py \
-        --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
+        --experimentation_configuration_file configurations/rear_spawn_self_play_ppo.py \
         --teams experiments/<machine>/.../version_1 AttackNearest --episodes 100
 Two checkpoints, half of the games on each side so that an advantage of a side does not count for a checkpoint:
     python scripts/play_games.py \
-        --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py \
+        --experimentation_configuration_file configurations/rear_spawn_self_play_ppo.py \
         --teams experiments/<machine>/.../checkpoint_000253 experiments/<machine>/.../checkpoint_000110 --swap_sides --episodes 200
 
 The observation and actions must be those the checkpoints were trained on (the shapes are checked). --scenario puts

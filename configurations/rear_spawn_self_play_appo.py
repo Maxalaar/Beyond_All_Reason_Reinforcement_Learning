@@ -1,4 +1,4 @@
-"""APPO training configuration — combined_arms_commander_rear_spawn_self_play_ppo_large_machine (see it: the same game,
+"""APPO training configuration — rear_spawn_self_play (see it: the same game,
 architecture, rewards and machine) trained with APPO, with the critic per alliance (decided with the user, 2026-12-02).
 
 Why: with PPO, sampling and learning take turns: the engines wait through the update (~66 s of ~107 s per iteration,
@@ -21,7 +21,7 @@ alliance's is a product of up to 19 ratios) and vf_explained_var.
 
 Usage (from this repository root):
     python ../Maxalaar_Reinforcement_Learning/scripts/train.py \
-        --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_appo.py
+        --experimentation_configuration_file configurations/rear_spawn_self_play_appo.py
 """
 
 import torch.nn as nn
@@ -50,8 +50,8 @@ environment_configuration = ReinforcementLearningEnvironmentConfiguration(
     rewards=RewardWeights(damage_dealt=0.0, damage_received=0.0, kill=0.0, victory=1.0, defeat=-1.0),
 )
 
-combined_arms_commander_rear_spawn_self_play_appo = ExperimentationConfiguration(
-    experimentation_name="combined_arms_commander_rear_spawn_self_play_appo",
+rear_spawn_self_play_appo = ExperimentationConfiguration(
+    experimentation_name="rear_spawn_self_play_appo",
     environment_name="beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment",
     environment_configuration={
         "configuration": environment_configuration,
@@ -66,7 +66,7 @@ combined_arms_commander_rear_spawn_self_play_appo = ExperimentationConfiguration
 )
 
 # The reinforcement learning part, under a short name.
-configuration = combined_arms_commander_rear_spawn_self_play_appo.reinforcement_learning_configuration
+configuration = rear_spawn_self_play_appo.reinforcement_learning_configuration
 configuration.algorithm_name = "APPO"
 
 # ── Architecture: as the PPO training ─────────────────────────────────────────────
@@ -108,11 +108,11 @@ configuration.architecture_configuration = {
 }
 
 # ── Ray: an object store of 16 GB (/dev/shm, 95 GB here) ─────────────────────────────────────────
-combined_arms_commander_rear_spawn_self_play_appo.ray_object_store_memory = 16 * 1024**3
+rear_spawn_self_play_appo.ray_object_store_memory = 16 * 1024**3
 # Ray's memory monitor kills a worker beyond 91 % of the machine's memory (the desktop included; Ray's default 95 %
 # let the machine saturate): RLlib restarts a killed environment runner (its engines die with it), Tune resumes a
 # killed trial from its last checkpoint (maximum_trial_failures). The engines leak ~0.25 GB/h.
-combined_arms_commander_rear_spawn_self_play_appo.ray_memory_usage_threshold = 0.91
+rear_spawn_self_play_appo.ray_memory_usage_threshold = 0.91
 
 # ── Multi-agent: 38 agents per episode (19 per side), shared policy ───────────────────────────
 configuration.is_multi_agents = True
@@ -194,7 +194,7 @@ configuration.maximum_trial_failures = 100
 configuration.export_policies_at_checkpoint = True
 configuration.number_checkpoint_to_keep = 10
 configuration.checkpoint_score_attribute = None
-combined_arms_commander_rear_spawn_self_play_appo.display_episodes_configuration.checkpoint_score_attribute = (
+rear_spawn_self_play_appo.display_episodes_configuration.checkpoint_score_attribute = (
     "training_iteration"
 )
-combined_arms_commander_rear_spawn_self_play_appo.display_episodes_configuration.checkpoint_score_order = "max"
+rear_spawn_self_play_appo.display_episodes_configuration.checkpoint_score_order = "max"

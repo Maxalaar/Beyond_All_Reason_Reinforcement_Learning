@@ -1,4 +1,4 @@
-"""PPO training configuration — combined_arms_commander_large_arena_self_play_ppo_large_machine (see it) with
+"""PPO training configuration — large_arena_self_play (see it) with
 a league: part of the games against earlier checkpoints of the policy, the hardest to beat the most often (decided with
 the user, 2026-12-20).
 
@@ -122,7 +122,8 @@ configuration.league = LeagueConfiguration(
 
 # ── Start: the weights of the large arena's version_1 at checkpoint_000322 (its module only, the optimizer anew) ──
 # Relative to this repository root, where the training scripts run; train.py's --initialization_checkpoint_path
-# replaces it. That training is stopped: its checkpoint is no longer rotated away.
+# replaces it. That training is stopped: its checkpoint is no longer rotated away. Its folder keeps its old name
+# (large_arena_self_play's before 2026-12-21) while this training runs: a restart reloads this path.
 configuration.initialization_checkpoint_path = Path(
     "experiments/marrvin/combined_arms_commander_large_arena_self_play_ppo_large_machine/reinforcement_learning/base/"
     "version_1/GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment."
@@ -152,7 +153,7 @@ configuration.group_critic = True
 configuration.group_observation_key_spaces = group_observation_key_spaces(environment_configuration)
 # Cut episodes: a dead unit ends at once (terminate_dead_agents) with its alliance's advantage, and a cut game is
 # bootstrapped with its alliance's value. Batches of 49152 agent steps, a fixed size: 4 times
-# combined_arms_commander_rear_spawn_self_play_ppo's 12288 (36864 took 7.6 GB of the GPU's 24, 2026-12-02).
+# rear_spawn_self_play_ppo's 12288 (36864 took 7.6 GB of the GPU's 24, 2026-12-02).
 # Minibatches 4 times larger too: the same 240 gradient steps per iteration (49152 / 2048 * 10 epochs). The update's
 # time follows the gradient steps more than the batch (240 steps: 24576 agent steps ~44 s, 36864 ~55 s), during which
 # a cut game's engine waits for its next action: the environment's HangTimeout (600 s since 2026-12-02; 60 s before,

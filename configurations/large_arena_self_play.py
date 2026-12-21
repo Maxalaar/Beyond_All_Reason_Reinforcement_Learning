@@ -1,4 +1,4 @@
-"""PPO training configuration — combined_arms_commander_rear_spawn_self_play_ppo_large_machine (see it) on the scenario
+"""PPO training configuration — rear_spawn_self_play (see it) on the scenario
 combined_arms_commander_large_arena, from the weights of its version_1 at checkpoint_000682 (decided with the user,
 2026-12-15).
 
@@ -7,7 +7,7 @@ Scenario (beyond_all_reason_environment.scenarios.combined_arms_commander_large_
 4 game-minutes, each side spawned in the rear of its half; the game ends when a commander dies.
 
 The same architecture, rewards, PPO and resources as there; only the scenario changes, and the start:
-- the weights of combined_arms_commander_rear_spawn_self_play_ppo_large_machine version_1 at checkpoint_000682
+- the weights of rear_spawn_self_play version_1 at checkpoint_000682
   (iteration ~6820, 86 % against AttackNearest in the arena); the optimizer's state starts anew (only the module's
   weights are loaded), the critic's values were learned on games twice as short;
 - the observation's lists sized by the game (maximum_* left to None): 56 allies and 57 enemies instead of 18 and 19.
@@ -19,7 +19,7 @@ times fewer decisions per game.
 
 Usage (from this repository root):
     python ../Maxalaar_Reinforcement_Learning/scripts/train.py \
-        --experimentation_configuration_file configurations/combined_arms_commander_large_arena_self_play_ppo_large_machine.py
+        --experimentation_configuration_file configurations/large_arena_self_play.py
 """
 
 from pathlib import Path
@@ -50,8 +50,8 @@ environment_configuration = ReinforcementLearningEnvironmentConfiguration(
     rewards=RewardWeights(damage_dealt=0.0, damage_received=0.0, kill=0.0, victory=1.0, defeat=-1.0),
 )
 
-combined_arms_commander_large_arena_self_play_ppo_large_machine = ExperimentationConfiguration(
-    experimentation_name="combined_arms_commander_large_arena_self_play_ppo_large_machine",
+large_arena_self_play = ExperimentationConfiguration(
+    experimentation_name="large_arena_self_play",
     environment_name="beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment",
     environment_configuration={
         "configuration": environment_configuration,
@@ -66,7 +66,7 @@ combined_arms_commander_large_arena_self_play_ppo_large_machine = Experimentatio
 )
 
 # The reinforcement learning part, under a short name.
-configuration = combined_arms_commander_large_arena_self_play_ppo_large_machine.reinforcement_learning_configuration
+configuration = large_arena_self_play.reinforcement_learning_configuration
 
 # ── Architecture ──────────────────────────────────────────────────────────────
 configuration.architecture = BeyondAllReasonModule
@@ -109,11 +109,11 @@ configuration.architecture_configuration = {
 }
 
 # ── Ray: an object store of 16 GB (/dev/shm, 95 GB here); capped, as Ray's default (30 % of the RAM) let it grow ──
-combined_arms_commander_large_arena_self_play_ppo_large_machine.ray_object_store_memory = 16 * 1024**3
+large_arena_self_play.ray_object_store_memory = 16 * 1024**3
 # Ray's memory monitor kills a worker beyond 91 % of the machine's memory (the desktop included; Ray's default 95 %
 # let the machine saturate): RLlib restarts a killed environment runner (its engines die with it), Tune resumes a
 # killed trial from its last checkpoint (maximum_trial_failures). The engines leak ~0.25 GB/h.
-combined_arms_commander_large_arena_self_play_ppo_large_machine.ray_memory_usage_threshold = 0.91
+large_arena_self_play.ray_memory_usage_threshold = 0.91
 
 # ── Multi-agent: 114 agents per episode (57 per side), shared policy ─────────────────────────
 configuration.is_multi_agents = True
@@ -124,7 +124,7 @@ configuration.policy_mapping_function = lambda agent_id, episode, **kwargs: "sha
 # Relative to this repository root, where the training scripts run; train.py's --initialization_checkpoint_path
 # replaces it. That training is stopped: its checkpoint is no longer rotated away.
 configuration.initialization_checkpoint_path = Path(
-    "experiments/marrvin/combined_arms_commander_rear_spawn_self_play_ppo_large_machine/reinforcement_learning/base/"
+    "experiments/marrvin/rear_spawn_self_play/reinforcement_learning/base/"
     "version_1/GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment."
     "RayMultiAgentEnvironment_23c13_00000_0_2026-12-09_19-34-16/checkpoint_000682"
 )
@@ -152,7 +152,7 @@ configuration.group_critic = True
 configuration.group_observation_key_spaces = group_observation_key_spaces(environment_configuration)
 # Cut episodes: a dead unit ends at once (terminate_dead_agents) with its alliance's advantage, and a cut game is
 # bootstrapped with its alliance's value. Batches of 49152 agent steps, a fixed size: 4 times
-# combined_arms_commander_rear_spawn_self_play_ppo's 12288 (36864 took 7.6 GB of the GPU's 24, 2026-12-02).
+# rear_spawn_self_play_ppo's 12288 (36864 took 7.6 GB of the GPU's 24, 2026-12-02).
 # Minibatches 4 times larger too: the same 240 gradient steps per iteration (49152 / 2048 * 10 epochs). The update's
 # time follows the gradient steps more than the batch (240 steps: 24576 agent steps ~44 s, 36864 ~55 s), during which
 # a cut game's engine waits for its next action: the environment's HangTimeout (600 s since 2026-12-02; 60 s before,
@@ -200,7 +200,7 @@ configuration.export_policies_at_checkpoint = True
 configuration.number_checkpoint_to_keep = 10
 configuration.checkpoint_score_attribute = None
 # display_episodes.py shows the latest checkpoint (it needs a metric to choose one).
-combined_arms_commander_large_arena_self_play_ppo_large_machine.display_episodes_configuration.checkpoint_score_attribute = (
+large_arena_self_play.display_episodes_configuration.checkpoint_score_attribute = (
     "training_iteration"
 )
-combined_arms_commander_large_arena_self_play_ppo_large_machine.display_episodes_configuration.checkpoint_score_order = "max"
+large_arena_self_play.display_episodes_configuration.checkpoint_score_order = "max"

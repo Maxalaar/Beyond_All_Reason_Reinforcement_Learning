@@ -8,7 +8,7 @@ Installation: [documentation/installation.md](documentation/installation.md). Wh
 ```bash
 python ../Maxalaar_Reinforcement_Learning/scripts/train.py --experimentation_configuration_file <configuration>
 
-python ../Maxalaar_Reinforcement_Learning/scripts/train.py --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo.py
+python ../Maxalaar_Reinforcement_Learning/scripts/train.py --experimentation_configuration_file configurations/rear_spawn_self_play_ppo.py
 ```
 
 ## Watch policies play
@@ -16,12 +16,12 @@ python ../Maxalaar_Reinforcement_Learning/scripts/train.py --experimentation_con
 ```bash
 python scripts/play_games.py --experimentation_configuration_file <configuration> --teams <team> <team> --game_speed <speed>
 
-python scripts/play_games.py --experimentation_configuration_file configurations/combined_arms_commander_rear_spawn_self_play_ppo_large_machine.py --teams experiments/marrvin/combined_arms_commander_rear_spawn_self_play_ppo_large_machine/reinforcement_learning/base/version_1 AttackNearest --game_speed 2 --episodes 2
+python scripts/play_games.py --experimentation_configuration_file configurations/rear_spawn_self_play.py --teams experiments/marrvin/rear_spawn_self_play/reinforcement_learning/base/version_1 AttackNearest --game_speed 2 --episodes 2
 ```
 
 A team is one of:
-- a training, its latest checkpoint: `experiments/marrvin/combined_arms_commander_rear_spawn_self_play_ppo_large_machine/reinforcement_learning/base/version_1`
-- a checkpoint: `experiments/marrvin/combined_arms_commander_rear_spawn_self_play_ppo_large_machine/reinforcement_learning/base/version_1/GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment_23c13_00000_0_2026-12-09_19-34-16/checkpoint_000682`
+- a training, its latest checkpoint: `experiments/marrvin/rear_spawn_self_play/reinforcement_learning/base/version_1`
+- a checkpoint: `experiments/marrvin/rear_spawn_self_play/reinforcement_learning/base/version_1/GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment_23c13_00000_0_2026-12-09_19-34-16/checkpoint_000682`
 - a scripted controller: `AttackNearest`
 
 ## Monitor
