@@ -211,6 +211,14 @@ deleted on marrvin, 2026-12-15). Not the
   league, not a training. No failure nor restart; batches of ~49700 agent steps, all the policy's; iterations 2-11 of
   ~88 s (sampling ~28 s, learning ~60 s) against ~80 s without the league (19 s, 60 s); RAM 55 %; 10 to 17 games per
   iteration. The league held one checkpoint (iteration 1): 34 of the last 50 games won against it.
+  version_1 (from 2026-12-20 17:12, marrvin), the same: in its first 690 iterations (16 h), no failure nor restart,
+  ~85 s per iteration, RAM 55 → 58 %, entropy flat at -1.7 to -1.9, explained variance ~0.95; 7 checkpoints in the
+  league (iterations 1, 100, ..., 600), 48 to 63 % of the last 50 games won against each.
+  checkpoint_000070 (iteration ~700, 2026-12-21) against its start, large_arena_self_play's version_1
+  checkpoint_000322, 200 games, half on each side, 8 environment runners beside the training
+  (`version_1/evaluations/checkpoint_000070_against_large_arena_self_play_version_1_checkpoint_000322_2026-12-21.log`):
+  **51.5 % victories, 45 % defeats, 3.5 % draws**, 46 % as team 0, 57 % as team 1, games of 108 decisions: no
+  difference from its start (± 7 points at 95 % over 200 games).
 
 ## Earlier experiments
 
