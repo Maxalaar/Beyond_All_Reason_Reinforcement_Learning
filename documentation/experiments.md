@@ -229,6 +229,19 @@ deleted on marrvin, 2026-12-15). Not the
   63 % as team 1 (35 % defeats, 2 % draws, 91 decisions): still no difference from its start, more draws, and a wider
   gap between the sides. A match beside this training: 8 environment runners at most (RAM 78 %; 12 took it to 87 %, Ray
   kills a worker at 91 %).
+  Stopped by the user on 2026-12-22 at iteration ~1720 (checkpoint_000171, 41 h). Diagnosis the same day:
+  - Against AttackNearest, 200 games each, half on each side
+    (`evaluations/checkpoint_..._against_attack_nearest_2026-12-22.log` of each training): checkpoint_000171 **93.5 %
+    victories** (94 % as team 0, 93 % as team 1), its start checkpoint_000322 **86 %** (78 %, 94 %): better by 2.5
+    standard deviations, where their match against each other shows nothing.
+  - The game favours no side: AttackNearest against itself on the large arena, 400 games, 207 to 193.
+  - The policy does: it sees absolute positions, team 0 always on the west, so it learns two mirrored games.
+    checkpoint_000171 against itself, 210 same spawns per line, a side's behaviour given to the other by mirroring x in
+    its observation and its action (west victories / east victories / draws): as it is 24 / 64 / 11 %; the west's
+    behaviour on both sides 49 / 49 / 2 %; the east's on both 26 / 30 / 44 %; exchanged 65 / 20 / 15 %. The advantage
+    follows the behaviour: the east's is the stronger.
+  - Each update sees ~14 games (~1500 decisions, games of ~110), rewarded by the outcome only, and the 57 units of a
+    side share one advantage per time step.
 
 ## Earlier experiments
 
