@@ -20,6 +20,10 @@ CONFIGURATIONS = Path(__file__).resolve().parents[1] / "configurations"
 MONITORING_CURVES = CONFIGURATIONS.parent / "monitoring" / "curves.py"
 
 
+# What a training starts from in a checkpoint: Hugging Face shares only the exported policies.
+MODULE = Path("learner_group") / "learner" / "rl_module"
+
+
 def _machine(checkpoint: Path) -> str:
     """Whose training it is: experiments/<machine>/..."""
     parts = Path(checkpoint).parts
@@ -33,8 +37,8 @@ def test_configurations_load(path: Path, tmp_path: Path):
     assert isinstance(configuration, ExperimentationConfiguration)
     reinforcement_learning = configuration.reinforcement_learning_configuration
     start = reinforcement_learning.initialization_checkpoint_path
-    if start is not None and not Path(start).exists() and _machine(start) != socket.gethostname().lower():
-        # A training's checkpoints stay on the machine that made them: the configuration is checked without it here.
+    if start is not None and not (Path(start) / MODULE).exists() and _machine(start) != socket.gethostname().lower():
+        # A training's checkpoints stay whole only on the machine that made them: checked without it here.
         reinforcement_learning.initialization_checkpoint_path = None
     build_algorithm_configuration(configuration, tmp_path)[1].validate()
     if configuration.environment_configuration.get("terminate_dead_agents"):

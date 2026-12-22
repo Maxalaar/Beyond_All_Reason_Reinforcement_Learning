@@ -157,7 +157,7 @@ class CheckpointPlayers:
 
 def team_controller(team: str) -> Controller:
     """The controller named ``team``: a scripted one of beyond_all_reason_environment.controllers, a checkpoint, or a
-    training (its folder version_N), for its latest checkpoint."""
+    training (its folder version_N, or version_N/training), for its latest checkpoint."""
     scripted = getattr(controllers, team, None)
     if isinstance(scripted, type) and issubclass(scripted, Controller):
         if scripted is Agent:
@@ -166,11 +166,13 @@ def team_controller(team: str) -> Controller:
     path = Path(team)
     if (path / CHECKPOINT_FILE).exists() or (path / POLICIES).is_dir():
         return Checkpoint(path)
+    # version_N/training/<trial>/ since 2026-12-21, version_N/<trial>/ before.
+    training = path / "training" if (path / "training").is_dir() else path
     # Only the trial's checkpoint folders: evaluations/ holds logs named checkpoint_N_against_...
     checkpoints = sorted(
         (
             checkpoint
-            for checkpoint in path.glob("*/checkpoint_*")
+            for checkpoint in training.glob("*/checkpoint_*")
             if (checkpoint / CHECKPOINT_FILE).exists() or (checkpoint / POLICIES).is_dir()
         ),
         key=lambda checkpoint: checkpoint.name,

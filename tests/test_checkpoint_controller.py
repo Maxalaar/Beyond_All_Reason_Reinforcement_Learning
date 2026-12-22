@@ -185,6 +185,12 @@ def test_a_team_is_a_scripted_controller_a_checkpoint_or_the_latest_of_a_trainin
     ):
         exported_checkpoint(tmp_path / "version_0" / trial / name, ObservationConfiguration())
     assert team_controller(str(tmp_path / "version_0")).path.endswith("trial_a/checkpoint_000010")
+    # The library's layout since 2026-12-21: the training in version_N/training/, its evaluations beside it.
+    exported_checkpoint(tmp_path / "version_1" / "training" / "trial_a" / "checkpoint_000004", ObservationConfiguration())
+    (tmp_path / "version_1" / "evaluations").mkdir()
+    (tmp_path / "version_1" / "evaluations" / "checkpoint_000009_against_attack_nearest.log").touch()
+    for training in (tmp_path / "version_1", tmp_path / "version_1" / "training"):
+        assert team_controller(str(training)).path.endswith("training/trial_a/checkpoint_000004")
     with pytest.raises(ValueError, match="needs RLlib"):
         team_controller("Agent")
     with pytest.raises(ValueError, match="neither"):

@@ -11,7 +11,8 @@ stops. The logs and files inside the folders keep the old names.
 Every training, oldest first, with what it taught. The folders are in `experiments/<machine>/<configuration>/`, those of the configurations not used anymore in
 `legacy/experiments/` with their configurations in `legacy/configurations/` (not versioned; see
 [project_map.md](project_map.md)); the evaluations are `scripts/play_games.py` runs, their logs in the `evaluations/`
-of the training evaluated (`reinforcement_learning/base/version_N/evaluations/`).
+of the training evaluated (`base/version_N/evaluations/`; `reinforcement_learning/base/version_N/evaluations/` for the
+trainings started before 2026-12-21, all those below: the versions of the new layout are numbered from 0 again).
 In self-play, the victory rate a training logs (~50 %) says nothing of its level: only games against a script or
 another checkpoint do.
 
@@ -219,6 +220,15 @@ deleted on marrvin, 2026-12-15). Not the
   (`version_1/evaluations/checkpoint_000070_against_large_arena_self_play_version_1_checkpoint_000322_2026-12-21.log`):
   **51.5 % victories, 45 % defeats, 3.5 % draws**, 46 % as team 0, 57 % as team 1, games of 108 decisions: no
   difference from its start (± 7 points at 95 % over 200 games).
+  At iteration 1708 (40 h, 2026-12-22): still no failure nor restart, ~82 s per iteration, RAM 61 %, entropy rising
+  slowly from -1.85 to -1.5, explained variance 0.97; 18 checkpoints in the league, 58 % on average against the 16
+  oldest (their last 50 games each, a draw counting half), no better against the oldest than the recent ones.
+  checkpoint_000170 (iteration ~1700, 2026-12-22), the same match
+  (`version_1/evaluations/checkpoint_000170_against_large_arena_self_play_version_1_checkpoint_000322_2026-12-22.log`):
+  **44.5 % victories, 43 % defeats, 12.5 % draws**, 26 % as team 0 (51 % defeats, 23 % draws, games of 128 decisions),
+  63 % as team 1 (35 % defeats, 2 % draws, 91 decisions): still no difference from its start, more draws, and a wider
+  gap between the sides. A match beside this training: 8 environment runners at most (RAM 78 %; 12 took it to 87 %, Ray
+  kills a worker at 91 %).
 
 ## Earlier experiments
 

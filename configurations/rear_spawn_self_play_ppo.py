@@ -51,7 +51,7 @@ Usage (from this repository root): a new version, from scratch or from given wei
 or the resume of a version:
     python ../Maxalaar_Reinforcement_Learning/scripts/continue_training.py \
         --experimentation_configuration_file configurations/rear_spawn_self_play_ppo.py \
-        --reinforcement_learning_path experiments/<machine>/rear_spawn_self_play_ppo/reinforcement_learning/base/version_N
+        --reinforcement_learning_path experiments/<machine>/rear_spawn_self_play_ppo/base/version_N/training
 """
 
 import torch.nn as nn

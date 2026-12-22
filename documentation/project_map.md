@@ -38,9 +38,14 @@ Not versioned (in `.gitignore`).
 
 | Path | What |
 |---|---|
-| `reinforcement_learning/base/version_N/` | **one training, everything of it**: its configurations (`*.yaml`), Tune's state (`experiment_state-*.json`, `tuner.pkl`) and the folders below |
-| `version_N/PPO_.../` (`APPO_...`) | RLlib's trial: `result.json` (one line per iteration, the memory in `perf/ram_util_percent`), `error.txt` (each failure Tune resumed from, dated), `checkpoint_NNNNNN/` (the 10 latest: `number_checkpoint_to_keep`), each with `policies/shared_policy/policy.onnx` + `policy.json` |
+| `base/version_N/` | **one training, everything of it**: the folders below |
+| `version_N/training/` | its configurations (`*.yaml`), Tune's state (`experiment_state-*.json`, `tuner.pkl`), its league (`league/`) and RLlib's trial |
+| `version_N/training/PPO_.../` (`APPO_...`) | RLlib's trial: `result.json` (one line per iteration, the memory in `perf/ram_util_percent`), `error.txt` (each failure Tune resumed from, dated), `checkpoint_NNNNNN/` (the 10 latest: `number_checkpoint_to_keep`), each with `policies/shared_policy/policy.onnx` + `policy.json` |
 | `version_N/evaluations/` | logs of `play_games.py` on this training's checkpoints |
+
+This is the library's layout since 2026-12-21. The trainings started before are in `reinforcement_learning/base/version_N/`,
+with what is now in `training/` directly in it; they stay there, and `play_games.py` reads both. The two are numbered
+apart: a configuration's first training in the new layout is `version_0` again, whatever the older ones.
 
 ## The two other repositories
 
