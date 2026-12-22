@@ -12,6 +12,8 @@ Two checkpoints, half of the games on each side so that an advantage of a side d
         --experimentation_configuration_file configurations/rear_spawn_self_play_ppo.py \
         --teams experiments/<machine>/.../checkpoint_000253 experiments/<machine>/.../checkpoint_000110 --swap_sides --episodes 200
 
+A scripted controller takes its options: 'AttackNearest(move_commander=False)' leaves its commander where it starts.
+
 The observation and actions must be those the checkpoints were trained on (the shapes are checked). --scenario puts
 another scenario of the catalogue (beyond_all_reason_environment.scenarios) in the configuration, with as many teams.
 To watch the games in the game window: --game_speed 4 (a multiple of real time); --environment_configuration adds
@@ -124,7 +126,7 @@ def main() -> None:
         counts = play_side(side_configuration, arguments.episodes // len(sides), team, processes)
         results.append((f"on team {team}", counts))
 
-    print(f"{teams[counted].path}\nagainst {[team.label for index, team in enumerate(teams) if index != counted]}:")
+    print(f"{teams[counted].path}\nagainst {[team for index, team in enumerate(arguments.teams) if index != counted]}:")
     for name, counts in results:
         print(f"  {name}: {summary(counts)}")
     if len(results) > 1:

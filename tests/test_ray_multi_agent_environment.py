@@ -333,3 +333,59 @@ def test_the_agents_observation_space_loses_the_critics_keys_when_they_go_apart(
     assert set(group_observation_key_spaces(configuration(3))) == {"terrain"}
     with pytest.raises(ValueError, match="needs critic_observation_once_per_alliance"):
         RayMultiAgentEnvironment({"configuration": configuration(3), "terrain_once_per_alliance": True})
+
+
+def test_a_unit_built_during_the_game_is_an_agent_of_its_alliances_critic():
+    """An agent born during the episode, on a real MultiAgentEpisode: its first observation at its birth, its death
+    terminated at once, and the critic of its alliance at the same time steps as the others'."""
+    from ray.rllib.env.multi_agent_episode import MultiAgentEpisode
+
+    from maxalaar_reinforcement_learning.group_critic.group_critic_table import CRITIC_INDEX_COLUMN, group_layout
+
+    class BuildingEnvironment(ReportingEnvironment):
+        """b and c at the start; "a" is born at the first step, dies at the third; a, b, c reported at the end."""
+
+        def step(self, actions):
+            before = set(self.agents)
+            observations, rewards, terminations, truncations, infos = super().step(actions)
+            if "a" in observations and "a" not in before and self.agents:  # born: no reward
+                rewards, terminations, truncations = (
+                    {agent: value for agent, value in values.items() if agent != "a"}
+                    for values in (rewards, terminations, truncations)
+                )
+            return observations, rewards, terminations, truncations, infos
+
+    nothing = {"a": 0.0, "b": 0.0, "c": 0.0}
+    environment = adapter(
+        [
+            (["a", "b", "c"], nothing, False),
+            (["a", "b", "c"], nothing, False),
+            (["b", "c"], nothing, False),
+            ([], {"a": 1.0, "b": -1.0, "c": 1.0}, True),
+        ],
+        environment_class=BuildingEnvironment,
+        terminate_dead_agents=True,
+    )
+    environment._env.agents = ["b", "c"]
+    environment._playing = {"b", "c"}
+
+    episode = MultiAgentEpisode(agent_to_module_mapping_fn=lambda agent, episode, **kwargs: "policy")
+    observations = {agent: {"x": np.ones(1, np.float32)} for agent in ("b", "c")}
+    infos = {agent: {"critic_group": environment._alliance[agent], "critic_time": 0} for agent in ("b", "c")}
+    episode.add_env_reset(observations=observations, infos=infos)
+    while not episode.is_done:
+        actions = dict.fromkeys(episode.get_agents_to_act(), 0)
+        observations, rewards, terminations, truncations, infos = environment.step(actions)
+        episode.add_env_step(observations, actions, rewards, infos, terminateds=terminations, truncateds=truncations)
+    lengths = {agent: len(agent_episode) for agent, agent_episode in episode.agent_episodes.items()}
+    assert lengths == {"a": 2, "b": 4, "c": 4}
+    assert episode.agent_episodes["a"].is_terminated
+
+    rows = [
+        (information["critic_group"], information["critic_time"], False, True)
+        for agent in ("a", "c")
+        for information in episode.agent_episodes[agent].get_infos(slice(0, lengths[agent]))
+    ]
+    # Born at time 1: its two actions are those of its alliance (c) at the times 1 and 2.
+    index = group_layout(rows)[CRITIC_INDEX_COLUMN]
+    assert index[:2].tolist() == index[3:5].tolist() and len(set(index.tolist())) == 4

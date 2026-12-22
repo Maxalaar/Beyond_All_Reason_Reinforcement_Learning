@@ -175,6 +175,7 @@ def test_a_team_without_a_living_unit_is_not_asked_to_decide():
 
 def test_a_team_is_a_scripted_controller_a_checkpoint_or_the_latest_of_a_training(tmp_path):
     assert team_controller("AttackNearest") == AttackNearest()
+    assert team_controller("AttackNearest(move_commander=False)") == AttackNearest(move_commander=False)
     checkpoint = tmp_path / "checkpoint_000003"
     exported_checkpoint(checkpoint, ObservationConfiguration())
     assert team_controller(str(checkpoint)) == Checkpoint(checkpoint)

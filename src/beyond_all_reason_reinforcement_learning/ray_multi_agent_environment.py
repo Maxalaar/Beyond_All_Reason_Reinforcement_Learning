@@ -20,6 +20,8 @@ up its rewards and completes that step at the end of the episode, so the whole t
 ``env_config["terminate_dead_agents"]`` (for a critic per alliance, whose advantage of the alliance already holds what
 follows a death), it is terminated at once, with the environment's observation of a dead unit and its alliance's
 reward and infos of that step.
+A unit built during the game is an agent that appears at that step, with an observation and infos and no reward: RLlib
+starts its episode there, and its critic_time is the alliance's, like the others'.
 ``__all__`` is set once no agent is left: in truncations when the time limit ended the episode, otherwise in
 terminations (one side defeated).
 
@@ -221,6 +223,8 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
 
     def _terminating_the_dead(self, observations, rewards, terminations, truncations, infos, over):
         """The agents whose unit died at this step terminated at once; the agents terminated before left out."""
+        if not over:  # the units built since the last step; at the end, every agent is reported, the dead ones too
+            self._playing = self._playing | set(observations)
         dead = self._playing - set(observations)  # died now (at the end of the episode, every agent is reported)
         by_alliance = {self._alliance[agent]: information for agent, information in infos.items()}
         # The environment's own observation of a dead unit: zeros, but its command_mask (a mask of zeros would make

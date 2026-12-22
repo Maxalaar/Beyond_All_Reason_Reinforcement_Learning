@@ -23,7 +23,8 @@ A team is one of:
 - a training, its latest checkpoint: `experiments/marrvin/rear_spawn_self_play/reinforcement_learning/base/version_1`
   (since 2026-12-21, a new training is in `experiments/<machine>/<configuration>/base/version_N`)
 - a checkpoint: `experiments/marrvin/rear_spawn_self_play/reinforcement_learning/base/version_1/GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment.RayMultiAgentEnvironment_23c13_00000_0_2026-12-09_19-34-16/checkpoint_000682`
-- a scripted controller: `AttackNearest`
+- a scripted controller, with its options: `AttackNearest`, `'AttackNearest(move_commander=False)'` (the commander stays
+  where it starts; by default it attacks too)
 
 ## Monitor
 

@@ -243,6 +243,15 @@ deleted on marrvin, 2026-12-15). Not the
   - Each update sees ~14 games (~1500 decisions, games of ~110), rewarded by the outcome only, and the 57 units of a
     side share one advantage per time step.
 
+## Factories: before the training (2026-12-22)
+
+`configurations/factories.py` (scenario combined_arms_commander_factories): not trained yet. Its start, the league's
+`checkpoint_000171`, whose weights all load, plays it against AttackNearest(move_commander=False): 400 games, sides
+swapped, 49 % victories, 40 % defeats, 11 % draws (53.5 % and 45 % over the two series of 200); 93.5 % in the large
+arena. It does not see the factories: it was trained without any
+building, so its exported observation has no row for them. The new training sees the 2 of each side (its building lists). A game lasts 4.2 minutes (median) and gives
+~4800 agent steps for its side.
+
 ## Earlier experiments
 
 - **pawn_curriculum** (stages numbered from 1): 1v1 and 5v5 against Passive reach 90 % victories in ~30 min. 5v5

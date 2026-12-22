@@ -11,8 +11,10 @@ observation of the environment became since. The ONNX gives the action itself, t
 the action distribution is inside it, so the code here needs none.
 """
 
+import ast
 import dataclasses
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -156,13 +158,18 @@ class CheckpointPlayers:
 
 
 def team_controller(team: str) -> Controller:
-    """The controller named ``team``: a scripted one of beyond_all_reason_environment.controllers, a checkpoint, or a
-    training (its folder version_N, or version_N/training), for its latest checkpoint."""
-    scripted = getattr(controllers, team, None)
+    """The controller named ``team``: a scripted one of beyond_all_reason_environment.controllers, with its options or
+    not ("AttackNearest", "AttackNearest(move_commander=False)"), a checkpoint, or a training (its folder version_N, or
+    version_N/training), for its latest checkpoint."""
+    name, options = team, {}
+    if written := re.fullmatch(r"(\w+)\((.*)\)", team):
+        name = written[1]
+        options = {option.arg: ast.literal_eval(option.value) for option in ast.parse(team, mode="eval").body.keywords}
+    scripted = getattr(controllers, name, None)
     if isinstance(scripted, type) and issubclass(scripted, Controller):
         if scripted is Agent:
             raise ValueError("Agent() needs RLlib to play: a team here is a checkpoint or a scripted controller")
-        return scripted()
+        return scripted(**options)
     path = Path(team)
     if (path / CHECKPOINT_FILE).exists() or (path / POLICIES).is_dir():
         return Checkpoint(path)
