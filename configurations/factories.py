@@ -163,8 +163,8 @@ configuration.group_critic = True
 configuration.group_observation_key_spaces = group_observation_key_spaces(environment_configuration)
 # Cut episodes: a dead unit ends at once (terminate_dead_agents) with its alliance's advantage, and a cut game is
 # bootstrapped with its alliance's value. Batches of 196608 agent steps, 4 times the large arena's, used 3 times instead
-# of 10: more games per update for about as many gradient steps (288 against 240). To be measured: the games per update,
-# the memory of the GPU and the duration.
+# of 10: more games per update for about as many gradient steps (288 against 240). Measured (2026-12-22): ~52 games per
+# update, 3.5 to 4 minutes, 16 GB of the GPU, 14 of the 16 GB of Ray's object store.
 configuration.count_steps_by = "agent_steps"
 configuration.batch_mode = "truncate_episodes"
 configuration.rollout_fragment_length = "auto"

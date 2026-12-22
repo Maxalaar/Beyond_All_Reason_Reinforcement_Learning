@@ -20,18 +20,25 @@ def information(frame: int, allies_alive: int, enemies_alive: int) -> dict:
     }
 
 
-def two_agent_episode(final_allies_alive: int, final_enemies_alive: int) -> MultiAgentEpisode:
-    """Agent a dies at frame 32; b lives on to frame 64, where the episode ends with these counts."""
+def two_agent_episode(
+    final_allies_alive: int, final_enemies_alive: int, callback: VictoryCallback | None = None, cut: bool = False
+) -> MultiAgentEpisode:
+    """Agent a dies at frame 32; b lives on to frame 64, where the episode ends with these counts. The callback sees
+    the start; cut: only the last piece of the episode is returned, as with "truncate_episodes"."""
     episode = MultiAgentEpisode()
     episode.add_env_reset(observations={"a": 0, "b": 0}, infos={"a": information(0, 2, 2), "b": information(0, 2, 2)})
+    if callback is not None:
+        callback.on_episode_start(episode=episode)
     episode.add_env_step(
         observations={"a": 1, "b": 1},
         actions={"a": 0, "b": 0},
         rewards={"a": 0, "b": 0},
-        infos={"a": information(32, 1, 2), "b": information(32, 1, 2)},
+        infos={"a": information(32, 1, 1), "b": information(32, 1, 1)},
         terminateds={"a": True},
         truncateds={},
     )
+    if cut:
+        episode = episode.cut()
     episode.add_env_step(
         observations={"b": 2},
         actions={"b": 0},
@@ -65,13 +72,19 @@ def test_the_rates_cover_the_last_episodes_across_iterations():
     assert rates(callback, [two_agent_episode(1, 1)] * WINDOW) == (0.0, 0.0)
 
 
-def test_the_victory_rate_is_also_kept_by_number_of_opponents():
+@pytest.mark.parametrize("cut", [False, True])
+def test_the_victory_rate_is_also_kept_by_number_of_opponents(cut):
     # two_agent_episode starts against 2 enemies (enemies_alive at frame 0).
     callback = VictoryCallback()
     logger = MetricsLogger()
-    for episode in [two_agent_episode(1, 0), two_agent_episode(1, 0), two_agent_episode(0, 1), two_agent_episode(1, 1)]:
+    for counts in [(1, 0), (1, 0), (0, 1), (1, 1)]:
+        episode = two_agent_episode(*counts, callback=callback, cut=cut)
         callback.on_episode_end(episode=episode, metrics_logger=logger, env_index=0)
     assert logger.peek("victory_rate_against_2") == 2 / 4
+    assert logger.peek("victory_rate") == 2 / 4
+    assert not callback._opponents
+    # No curve for the enemies left where the episode was cut.
+    assert set(callback._victories_against) == {2}
 
 
 def test_the_stopping_rate_waits_for_a_full_window():

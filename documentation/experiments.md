@@ -245,12 +245,24 @@ deleted on marrvin, 2026-12-15). Not the
 
 ## Factories: before the training (2026-12-22)
 
-`configurations/factories.py` (scenario combined_arms_commander_factories): not trained yet. Its start, the league's
+`configurations/factories.py` (scenario combined_arms_commander_factories): not trained yet, but for a trial (below). Its start, the league's
 `checkpoint_000171`, whose weights all load, plays it against AttackNearest(move_commander=False): 400 games, sides
 swapped, 49 % victories, 40 % defeats, 11 % draws (53.5 % and 45 % over the two series of 200); 93.5 % in the large
 arena. It does not see the factories: it was trained without any
 building, so its exported observation has no row for them. The new training sees the 2 of each side (its building lists). A game lasts 4.2 minutes (median) and gives
 ~4800 agent steps for its side.
+
+Trial on marrvin (2026-12-22, 7 updates in 26 minutes, in a folder apart, then stopped; not the training): no error, no
+restart.
+- 38 to 66 games per update, 52 on average (~14 in the large arena), 196 900 agent steps; an update takes 206 to 249 s,
+  about half of it playing, half learning.
+- GPU 16 of 24 GB; RAM at most 133 of 188 GB, almost flat after the first update; Ray's object store 14 of its 16 GB
+  (what a larger batch would fill first).
+- The league (checkpoints every 2 updates there) and the exported policies work. The trial's checkpoint_000001 (6
+  updates) against AttackNearest(move_commander=False), 200 games, sides swapped: 51.5 % victories, 37 % defeats,
+  11.5 % draws, the level of the start within the noise.
+- Fixed: VictoryCallback made a curve victory_rate_against_<n> for each number of enemies left where RLlib had cut the
+  episode; the opponents are counted at the start of the game (3 here: the commander and 2 factories).
 
 ## Earlier experiments
 

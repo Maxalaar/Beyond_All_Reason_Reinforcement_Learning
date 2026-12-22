@@ -32,8 +32,20 @@ class VictoryCallback(DefaultCallbacks):
         self._outcomes: deque[tuple[float, float]] = deque(maxlen=WINDOW)
         # Victories of the last episodes, by number of opponents at the start.
         self._victories_against: defaultdict[int, deque[float]] = defaultdict(lambda: deque(maxlen=WINDOW))
+        # The opponents at the start of the episodes being played, by episode id.
+        self._opponents: dict[str, int] = {}
+
+    def on_episode_start(self, *, episode, **kwargs) -> None:
+        # Counted here: with "truncate_episodes", the episode given at its end is only its last piece, whose first
+        # information is from the middle of the game (a curve per number of enemies left, 2026-12-22).
+        for agent_episode in episode.agent_episodes.values():
+            opponents = agent_episode.get_infos(-1).get("enemies_alive")
+            if opponents is not None:
+                self._opponents[episode.id_] = opponents
+                return
 
     def on_episode_end(self, *, episode, metrics_logger=None, **kwargs) -> None:
+        opponents = self._opponents.pop(episode.id_, None)
         informations = [
             agent_episode.get_infos(-1)
             for agent_episode in episode.agent_episodes.values()
@@ -45,8 +57,6 @@ class VictoryCallback(DefaultCallbacks):
         allies_defeated, enemies_defeated = bool(last["allies_defeated"]), bool(last["enemies_defeated"])
         victory = float(enemies_defeated and not allies_defeated)
         self._outcomes.append((victory, float(allies_defeated and not enemies_defeated)))
-        # Every agent is there at the reset: the first information of any of them counts the opponents.
-        opponents = next(iter(episode.agent_episodes.values())).get_infos(0).get("enemies_alive")
         if opponents is not None:
             victories = self._victories_against[opponents]
             victories.append(victory)
