@@ -123,10 +123,6 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
         self._terminate_dead_agents = bool(env_config.get("terminate_dead_agents", False))
         self._time = 0
         self._playing: set = set()  # the agents of RLlib not terminated yet
-        allyteams = self._env.configuration.game.scenario.allyteams
-        self._alliance = {
-            agent: allyteams[team] for agent, team in zip(self._env.possible_agents, self._env.agent_teams, strict=True)
-        }
         self.possible_agents = [
             agent for agent in self._env.possible_agents if not self._checkpoint_players.plays(agent)
         ]
@@ -164,7 +160,7 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
     def _with_critic_keys(self, infos: dict) -> dict:
         """Each agent's infos with its alliance and the decision step (critic_group, critic_time)."""
         return {
-            agent: {**information, "critic_group": self._alliance[agent], "critic_time": self._time}
+            agent: {**information, "critic_group": self._env.allyteam_of(agent), "critic_time": self._time}
             for agent, information in infos.items()
         }
 
@@ -203,7 +199,7 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
             return observations, infos
         given = set()
         for agent in sorted(observations):
-            alliance = self._alliance[agent]
+            alliance = self._env.allyteam_of(agent)
             observation = observations[agent]
             # A living unit's: a dead unit's observation is zeros, its alliance's counts too.
             if alliance in given or agent in dying or not observation["critic_ally_alliance_counts"].any():
@@ -226,7 +222,7 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
         if not over:  # the units built since the last step; at the end, every agent is reported, the dead ones too
             self._playing = self._playing | set(observations)
         dead = self._playing - set(observations)  # died now (at the end of the episode, every agent is reported)
-        by_alliance = {self._alliance[agent]: information for agent, information in infos.items()}
+        by_alliance = {self._env.allyteam_of(agent): information for agent, information in infos.items()}
         # The environment's own observation of a dead unit: zeros, but its command_mask (a mask of zeros would make
         # every logit -inf, whose NaN gradients reach the weights through the masked rows of the loss).
         final = self._env.final_observations(sorted(dead)) if dead else {}
@@ -234,7 +230,7 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
             observations[agent] = final[agent]
             terminations[agent] = True
             # Its alliance's infos of this step (who won, counted from its side), or its own last ones.
-            infos[agent] = by_alliance.get(self._alliance[agent], {})
+            infos[agent] = by_alliance.get(self._env.allyteam_of(agent), {})
         playing = self._playing
         self._playing = set() if over else playing - dead
         keep = playing  # the agents RLlib still follows: those alive before this step

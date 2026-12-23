@@ -38,9 +38,9 @@ from beyond_all_reason_reinforcement_learning.victory_callback import VictoryCal
 environment_configuration = ReinforcementLearningEnvironmentConfiguration(
     game=GameConfiguration(scenario=combined_arms_commander_factories, controllers=[Agent(), Agent()]),
     # At most 50 allies and 50 enemies, the nearest (the user's choice, 2026-12-22), so that the observation stays small:
-    # a side can have 100 units in a game, but had more than 50 at once in 0.7 % of the steps, and 13 at most in half of
-    # them (200 games of checkpoint_000171 against AttackNearest); the counts give their true number.
-    # The factories, 2 per side, are in the building lists, sized by the game.
+    # a side can have 100 units at once, but had more than 50 in 0.7 % of the steps, and 13 at most in half of them
+    # (200 games of checkpoint_000171 against AttackNearest, 100 units per side in a whole game then); the counts give
+    # their true number. The factories, 2 per side, are in the building lists, sized by the game.
     observation=ObservationConfiguration(
         maximum_weapons_per_unit=1,
         version=3,
@@ -117,7 +117,7 @@ factories.ray_object_store_memory = 16 * 1024**3
 # killed trial from its last checkpoint (maximum_trial_failures). The engines leak ~0.25 GB/h.
 factories.ray_memory_usage_threshold = 0.91
 
-# ── Multi-agent: up to 200 agents per episode (100 per side), born with their units; shared policy ──
+# ── Multi-agent: up to 100 units alive at once per side, each one an agent born with it; shared policy ──
 configuration.is_multi_agents = True
 configuration.policies = {"shared_policy"}
 configuration.policy_mapping_function = lambda agent_id, episode, **kwargs: "shared_policy"

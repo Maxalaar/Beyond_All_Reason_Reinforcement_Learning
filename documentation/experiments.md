@@ -245,7 +245,7 @@ deleted on marrvin, 2026-12-15). Not the
 
 ## Factories: before the training (2026-12-22)
 
-`configurations/factories.py` (scenario combined_arms_commander_factories): not trained yet, but for a trial (below). Its start, the league's
+`configurations/factories.py` (scenario combined_arms_commander_factories). Its start, the league's
 `checkpoint_000171`, whose weights all load, plays it against AttackNearest(move_commander=False): 400 games, sides
 swapped, 49 % victories, 40 % defeats, 11 % draws (53.5 % and 45 % over the two series of 200); 93.5 % in the large
 arena. It does not see the factories: it was trained without any
@@ -263,6 +263,31 @@ restart.
   11.5 % draws, the level of the start within the noise.
 - Fixed: VictoryCallback made a curve victory_rate_against_<n> for each number of enemies left where RLlib had cut the
   episode; the opponents are counted at the start of the game (3 here: the commander and 2 factories).
+
+### factories, version_0 (marrvin, since 2026-12-22 16:22)
+
+From the league's checkpoint_000171. ~3.6 minutes per update, 42 to 56 games each (longer and longer games).
+- checkpoint_000010 (update 110, 6.5 hours), 200 games each, sides swapped (`version_0/evaluations/`): against its start
+  52 % victories, 46 % defeats, 2 % draws; against AttackNearest(move_commander=False) 44.5 %, 43.5 %, 12 % (its start:
+  49 %, 40 %, 11 %). No progress measurable yet, both within the noise (+-7 points). The entropy rises: -1.77 to -1.0.
+- checkpoint_000026 (update ~270, 16 hours, 2026-12-23), the same two series: against its start 52.5 % victories, 45 %
+  defeats, 2.5 % draws (no difference); against AttackNearest(move_commander=False) **57.5 %**, 33.5 %, 9 %: 8.5 points
+  above its start's 49 % (400 games), 2 standard deviations, to be confirmed.
+- The same observations (2 games) given to the start and to update ~270: the most likely command's probability 77 % ->
+  60 % (median), the target's standard deviation 11 % -> 17 % of the map, another most likely command in 39 % of the
+  cases. Sampling its actions costs it nothing: against itself playing the most likely ones, 97 victories, 104 defeats,
+  5 draws.
+- Stopped on 2026-12-23 at checkpoint_000031 (update 320): `maximum_units` = 100 counted the units over the whole game,
+  so the factories stopped after ~3.8 minutes, in more than half of the games against AttackNearest (111 of 200).
+
+### factories, version_1 (marrvin, since 2026-12-23)
+
+From version_0's checkpoint_000031 (its module only), one change: `maximum_units` = 100 is a population limit, the units
+alive at once per side, as in the game; the agents take the next numbers without end.
+- Before the start, 21 whole games of version_0's update 300 against itself: the factories produce until the end of each
+  one, up to 193 units born per side (7.6 minutes), 62 at most alive at once (the limit is never reached).
+- The victory rates against AttackNearest above were measured with the former limit: not to be compared with version_1's
+  before the start is measured again.
 
 ## Earlier experiments
 

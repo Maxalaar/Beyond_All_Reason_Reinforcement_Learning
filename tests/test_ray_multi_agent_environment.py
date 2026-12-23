@@ -40,7 +40,7 @@ def adapter(
     environment._terrain_apart = terrain_apart
     environment._time = 0
     environment._playing = set(environment._env.agents)
-    environment._alliance = {"a": 0, "b": 1, "c": 0, "team1_unit_0": 1}
+    environment._env.allyteam_of = {"a": 0, "b": 1, "c": 0, "team1_unit_0": 1}.__getitem__
     return environment
 
 
@@ -371,7 +371,7 @@ def test_a_unit_built_during_the_game_is_an_agent_of_its_alliances_critic():
 
     episode = MultiAgentEpisode(agent_to_module_mapping_fn=lambda agent, episode, **kwargs: "policy")
     observations = {agent: {"x": np.ones(1, np.float32)} for agent in ("b", "c")}
-    infos = {agent: {"critic_group": environment._alliance[agent], "critic_time": 0} for agent in ("b", "c")}
+    infos = {agent: {"critic_group": environment._env.allyteam_of(agent), "critic_time": 0} for agent in ("b", "c")}
     episode.add_env_reset(observations=observations, infos=infos)
     while not episode.is_done:
         actions = dict.fromkeys(episode.get_agents_to_act(), 0)
