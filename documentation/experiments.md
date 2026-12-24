@@ -288,6 +288,39 @@ alive at once per side, as in the game; the agents take the next numbers without
   one, up to 193 units born per side (7.6 minutes), 62 at most alive at once (the limit is never reached).
 - The victory rates against AttackNearest above were measured with the former limit: not to be compared with version_1's
   before the start is measured again.
+- The start (version_0's checkpoint_000031) with the new limit against AttackNearest(move_commander=False), 400 games,
+  sides swapped (`version_1/evaluations/`): **40.7 % victories, 26 % defeats, 33.3 % draws** (the time limit, 8 minutes):
+  the reference of version_1. In the training, ~27 % of draws from its first updates, against ~3 % at the end of version_0,
+  and ~25 games per update against 37: the losses are replaced, few games are concluded. The user's choice
+  (2026-12-23): let it run, the agents may learn to conclude, and a draw is never to count as a defeat. The time limit
+  truncates the game: the learning continues it with the critic's value, a draw is not worth 0.
+- What version_0's training with the factories brought: the same start against the policy from before the factories (the
+  large arena's checkpoint_000171), new limit, 400 games, sides swapped: **53 % victories, 34.7 % defeats, 12.2 % draws**
+  (60 % of the games won by someone, 4 standard deviations from equality): a clear but modest progress in 19 hours.
+- checkpoint_000014 (update 150, 9.8 hours), the same two baselines (the user's choice), 400 games each: against
+  AttackNearest(move_commander=False) **39.8 % victories, 19 % defeats, 41.2 % draws** (start: 40.7, 26, 33.3); against the
+  policy from before the factories **55 %, 13.5 %, 31.5 %** (start: 53, 34.7, 12.2). It loses much less, but does not win
+  measurably more: the defeats became draws. In the training: 27 % -> 53 % of draws, 22 -> 17 games per update, entropy
+  -0.35 -> 0. If the victories stagnate: longer games (the user's idea), first tested without training.
+- checkpoint_000033 (update 340, 21 hours), 100 games each: AttackNearest **42 %, 14 %, 44 %**, before the factories
+  **50 %, 16 %, 34 %**: nothing measurable since update 150 (+-10 points). In the training: 63 % of draws, entropy 0.33,
+  explained variance 0.97 -> 0.88.
+- The same checkpoint against itself with 20 minutes, 100 games: 28 % concluded before 8 minutes, 40 % before 12, 51 %
+  before 15, 67 % before 20. The side with the most units at 8 minutes wins 37 of the 39 games concluded later, but 14 of
+  the 33 draws end with 5 times the enemy's units or more: its units stay ~700 to 1000 elmos from the enemy commander,
+  neither blocked nor aiming at it (2 long games looked at). Likely cause: cut at its time limit, a game went on with the
+  critic's value, so dominating without concluding was worth almost a victory.
+
+### factories, version_2 (marrvin, since 2026-12-24)
+
+From version_1's last checkpoint (decided with the user). The changes:
+- the time limit ends the game (`time_limit_ends_game`): a draw is worth 0;
+- the length of the game in the observation of the units and of the critic, beside the fraction of it gone (observation
+  version 4), and drawn for each game between 6 and 12 minutes; the start's networks get weights of 0 for it: the same
+  outputs at first;
+- the critic alone learns during the first 15 updates (the user's idea, `number_critic_only_iterations`).
+Evaluations: the two baselines, on the scenario's 8 minutes as before (`play_games.py --scenario
+combined_arms_commander_factories`).
 
 ## Earlier experiments
 

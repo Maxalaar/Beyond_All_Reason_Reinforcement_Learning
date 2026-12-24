@@ -85,6 +85,11 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   version 1 or 2 are in legacy/configurations (not versioned since 2026-11-29, with their results in
   legacy/experiments); configurations/ holds only the ones in use (the rear-spawn self-play: PPO, and since 2026-12-03
   PPO and APPO for the 40-thread machine).
+- Observation version 4 (2026-12-24, factories): version 3 and the length of the game at the end of the context, the scale
+  of the time fraction. BeyondAllReasonModule.set_state widens the context's first layer with weights of 0, so a training
+  starts from a checkpoint of version 3. A draw is worth 0 with the environment's time_limit_ends_game=True; without it,
+  the time limit cuts the game and the learning goes on with the critic's value. The user refuses that a draw count as a
+  defeat (2026-12-23).
 - APPO (2026-12-03): BeyondAllReasonModule has a target network (_target_actor, a copy of the actor made by the learner
   only, out of the weights sent to the env runners; the parameters keep their names). The critic per alliance is one
   pipeline for PPO and APPO (decided with the user, 2026-12-03): the same environment options, critic table

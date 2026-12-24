@@ -13,6 +13,7 @@ Usage (from this repository root):
         --experimentation_configuration_file configurations/factories.py
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import torch.nn as nn
@@ -36,20 +37,29 @@ from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import
 from beyond_all_reason_reinforcement_learning.victory_callback import VictoryCallback
 
 environment_configuration = ReinforcementLearningEnvironmentConfiguration(
-    game=GameConfiguration(scenario=combined_arms_commander_factories, controllers=[Agent(), Agent()]),
+    # The time limit drawn for each game (the user's choice, 2026-12-24), so that the length of the game, in the
+    # observation, means something; the evaluations keep the scenario's 8 minutes
+    # (play_games.py --scenario combined_arms_commander_factories).
+    game=GameConfiguration(
+        scenario=replace(combined_arms_commander_factories, maximum_game_minutes=(6.0, 12.0)),
+        controllers=[Agent(), Agent()],
+    ),
     # At most 50 allies and 50 enemies, the nearest (the user's choice, 2026-12-22), so that the observation stays small:
     # a side can have 100 units at once, but had more than 50 in 0.7 % of the steps, and 13 at most in half of them
     # (200 games of checkpoint_000171 against AttackNearest, 100 units per side in a whole game then); the counts give
     # their true number. The factories, 2 per side, are in the building lists, sized by the game.
     observation=ObservationConfiguration(
         maximum_weapons_per_unit=1,
-        version=3,
+        version=4,
         maximum_ally_units=50,
         maximum_enemy_units=50,
         maximum_units_per_enemy_allyteam=50,
     ),
     action=ActionConfiguration(),
     rewards=RewardWeights(damage_dealt=0.0, damage_received=0.0, kill=0.0, victory=1.0, defeat=-1.0),
+    # A draw is worth 0. Cut at its time limit instead, the game went on with the value the critic expected: with 5 times
+    # the enemy's units, not finishing was worth almost a victory (version_1, 63 % of draws).
+    time_limit_ends_game=True,
 )
 
 factories = ExperimentationConfiguration(
@@ -139,6 +149,11 @@ configuration.initialization_checkpoint_path = Path(
     "RayMultiAgentEnvironment_23aba_00000_0_2026-12-20_17-12-22/"
     "checkpoint_000171"
 )
+
+# The critic alone learns first (the user's idea, 2026-12-24): the start's critic does not know that a draw is worth 0,
+# nor the length of the game. ~1 hour; the end of a game reaches the values of its beginning little by little, ~18
+# decisions per iteration (lambda_gae 0.95).
+configuration.number_critic_only_iterations = 15
 
 # ── Environment ───────────────────────────────────────────────────────────────
 configuration.disable_environment_checking = True

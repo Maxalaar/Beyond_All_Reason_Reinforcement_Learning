@@ -98,7 +98,7 @@ def test_the_kl_is_zero_between_equal_distributions_and_positive_otherwise():
     assert (distribution.kl(DISTRIBUTION_CLASS.from_logits(shifted)) > 0).all()
 
 
-def small_module(maximum_enemy_alliances: int | None = None, **model_config):
+def small_module(maximum_enemy_alliances: int | None = None, version: int = 3, **model_config):
     from beyond_all_reason_environment.controllers import Agent, AttackNearest
     from beyond_all_reason_environment.game import GameConfiguration
     from beyond_all_reason_environment.reinforcement_learning_environment import ReinforcementLearningEnvironment
@@ -110,7 +110,8 @@ def small_module(maximum_enemy_alliances: int | None = None, **model_config):
 
     controllers = [Agent(), *[AttackNearest()] * (len(combined_arms_arena.teams) - 1)]
     configuration = ReinforcementLearningEnvironmentConfiguration(
-        game=GameConfiguration(combined_arms_arena, controllers), observation=ObservationConfiguration(version=3, maximum_enemy_alliances=maximum_enemy_alliances),
+        game=GameConfiguration(combined_arms_arena, controllers),
+        observation=ObservationConfiguration(version=version, maximum_enemy_alliances=maximum_enemy_alliances),
     )
     environment = ReinforcementLearningEnvironment(configuration)
     torch.manual_seed(0)
@@ -191,6 +192,32 @@ def test_the_empty_enemy_alliance_slots_change_nothing():
     expected_outputs, expected_values = outputs_and_values(one_slot, {key: batch[key] for key in space_one.spaces})
     assert torch.allclose(outputs, expected_outputs, atol=1e-5)
     assert torch.allclose(values, expected_values, atol=1e-5)
+
+
+def test_a_policy_goes_on_with_the_length_of_the_game_in_its_context():
+    """The weights of a policy of version 3 in a module of version 4: the same outputs and values, whatever the length;
+    then the length can be learnt."""
+    before, space_before = small_module()
+    after, space_after = small_module(version=4)
+    weights = {name: value.numpy() for name, value in before.state_dict().items()}  # as RLlib saves them
+    after.set_state(weights)
+    batch = batch_of(space_after, 4)
+    old_batch = {**batch, "context": batch["context"][:, :-1]}
+    assert old_batch["context"].shape[1:] == space_before["context"].shape
+    outputs, values = outputs_and_values(after, batch)
+    expected_outputs, expected_values = outputs_and_values(before, old_batch)
+    assert torch.allclose(outputs, expected_outputs, atol=1e-6) and torch.allclose(values, expected_values, atol=1e-6)
+
+    output = after.forward_train({Columns.OBS: batch})[Columns.ACTION_DIST_INPUTS].sum()
+    (output + after.compute_values({Columns.OBS: batch}).sum()).backward()
+    for projector in (after.actor_context_projector, after.centralized_critic.context_projector):
+        assert projector.weight.grad[:, -1].abs().sum() > 0
+    # Its own weights come back as they are.
+    with torch.no_grad():
+        after.actor_context_projector.weight[:, -1] = 1.0
+    again, _ = small_module(version=4)
+    again.set_state(after.get_state())
+    assert torch.equal(again.actor_context_projector.weight, after.actor_context_projector.weight)
 
 
 def test_the_enemy_alliances_are_interchangeable():

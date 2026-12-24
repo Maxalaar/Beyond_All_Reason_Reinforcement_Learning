@@ -307,6 +307,22 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI, TargetNetworkAPI, I
         if ray.is_initialized() and not is_env_runner_process():
             print(self)
 
+    @override(TorchRLModule)
+    def set_state(self, state: dict[str, Any]) -> None:
+        """Also the weights of a policy whose context had fewer features (observation version 3, before the length of the
+        game): the new ones, at the end of the context, start with weights of 0, so that the policy and the critic give
+        what they gave."""
+        own = self.state_dict()
+        widened = dict(state)
+        for name, value in state.items():
+            # Its first layer, alone or followed by others.
+            if name.endswith(("context_projector.weight", "context_projector.0.weight")) and name in own:
+                missing = own[name].shape[1] - value.shape[1]
+                if missing > 0:
+                    value = torch.as_tensor(value)
+                    widened[name] = torch.cat([value, value.new_zeros(value.shape[0], missing)], dim=1)
+        super().set_state(widened)
+
     # ── Encoding ──────────────────────────────────────────────────────────────────
 
     def _queries(self, actor: nn.Module, name: str, self_token: torch.Tensor) -> torch.Tensor:
