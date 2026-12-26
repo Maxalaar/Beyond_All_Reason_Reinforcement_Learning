@@ -313,14 +313,76 @@ alive at once per side, as in the game; the agents take the next numbers without
 
 ### factories, version_2 (marrvin, since 2026-12-24)
 
-From version_1's last checkpoint (decided with the user). The changes:
+From version_1's checkpoint_000036, update 370 (decided with the user). The changes:
 - the time limit ends the game (`time_limit_ends_game`): a draw is worth 0;
 - the length of the game in the observation of the units and of the critic, beside the fraction of it gone (observation
   version 4), and drawn for each game between 6 and 12 minutes; the start's networks get weights of 0 for it: the same
   outputs at first;
 - the critic alone learns during the first 15 updates (the user's idea, `number_critic_only_iterations`).
+Stopped with the user's agreement at update 93 (5 h 50), without error or restart, not evaluated: no progress. Draws at
+~80 % from the frozen policy to the end, 0.50 against its own start (0.5: equal), entropy 0.31 -> 0.50, explained variance
+0.93 -> 0.72-0.82. Likely cause: ~14 games per update, of which only ~3 with a winner.
+
+### factories, version_3 (marrvin, since 2026-12-24)
+
+From version_2's checkpoint_000000, update 10: the policy still version_1's last one, the critic already learning that a
+draw is worth 0. The changes (decided with the user):
+- against AttackNearest(move_commander=False) only, no self-play nor league: more games with a winner, and an opponent
+  that does not change, so that a rising victory rate is a policy that improves;
+- games of 20 to 30 minutes instead of 6 to 12, a draw still worth 0;
+- gamma 0.998 instead of 0.995;
+- the critic alone during the first 15 updates again.
+Stopped by the user's choice after ~15 updates, during the critic's phase (the policy never learnt): the start already
+won 84 % of the games, 15 % of defeats, ~1 % of draws (~225 games, version_1's last policy with its exploration), against
+42 %, 14 % and 44 % in 8 minutes: most of the draws of the 8 minutes were victories short of time.
+
+### factories, version_4 (marrvin, 2026-12-24 21:53 to 2026-12-25 10:10)
+
+version_3's settings (20 to 30 minutes, a draw worth 0, gamma 0.998, the critic alone during 15 updates, from version_2's
+checkpoint_000000), but self-play and the league again, as in version_2 (decided with the user): AttackNearest leaves
+little to learn. To do at the evaluation: the same checkpoint with the true clock, then with a fixed one (a real game has
+no time limit).
+A first version_4 (17:54, its folder deleted with the user's agreement, 44 updates) filled the machine's memory: 82 % at
+update 10, 88 % at update 43, then Ray killed runners from 21:13 and the learner ran out of GPU memory at 21:22. Cause:
+RLlib's runners kept every chunk of a running game, with its observations, until the end of the game; without a killed
+runner's steps, RLlib makes all the others sample a second time, a batch nearly twice as large (read in RLlib's code: the
+likely cause of the GPU's failure). Corrected by the library's patches/ongoing_episode_chunks.py; launched again from the
+start at 21:53, 18 runners: 64 % at update 7 against 80 %, flat since update 2. In the first one, ~20 % of draws and ~5
+games with a winner per update, against 80 % and ~3 in version_2.
 Evaluations: the two baselines, on the scenario's 8 minutes as before (`play_games.py --scenario
 combined_arms_commander_factories`).
+
+**Stopped at update 167 (12 h 15, 941 games), nothing learnt**: score against its start 0.46 at update 50, 0.63 at best at
+update 75, 0.33 at update 140, 0.39 at the end (50 games each, 0.5 is even); entropy 0.31 → 0.45; critic 0.91-0.98;
+draws 20-25 %. The memory held (67 %). Not evaluated against the two baselines. The likely reason (the user's): an update holds
+5 to 6 finished games only, ~5000 different moments, whose advantage ~20 units share.
+
+**Invalid gradients, found after the stop** (2026-12-25): from update 41 on, ~39 % of the minibatches had NaN gradients in
+the critic (its reading of the enemy alliance, sometimes also the ally one; in the two checkpoints looked at, never the
+policy), set to zero by RLlib with a warning nobody read. PyTorch's memory-efficient attention on the Quadro P6000:
+reproduced with version_4's weights on made-up observations (up to 11 batches of 12), none with the exact attention, now
+imposed by BeyondAllReasonModule. Versions 0 to 3 had none. Now an error per update names the parameters
+(maxalaar_reinforcement_learning/training/invalid_gradients.py), and the curve learning/invalid_gradients counts them.
+
+### factories, version_5 (marrvin, since 2026-12-25)
+
+More games per update: a decision every 3.2 s (`decision_interval_frames=96`) and a fifth of the units learning
+(`learning_agent_share=0.2`, drawn at their birth, the commander always; every unit plays with the same policy). The rest
+of version_4, same start. The critic alone for 4 updates, a checkpoint every 2, one in the league every 20.
+Measured on a throwaway run of 7 updates (1 h 45): ~110 finished games per update (5 to 6 in version_4), ~440 per hour
+(77), ~15 min per update, ~10 % of draws, memory 63 %, GPU 17.5 of 24 GB.
+
+Against its start (the policy of version_2's checkpoint_000000), 400 games of 20 to 30 minutes, sides swapped, a draw
+counting for half:
+
+| Checkpoint | Update | Victories | Defeats | Draws | Score |
+|---|---|---|---|---|---|
+| 19 | 40 | 44.8 % | 42.2 % | 13.0 % | 0.51 ± 0.05 |
+| 39 | 80 | 48.8 % | 35.5 % | 15.8 % | 0.57 ± 0.04 |
+
+In the league, over the last 50 games against the start: 0.51 at update 41, 0.66 at update 80, 0.72 at update 131.
+From update 44 on, 15 environment runners instead of 18: Ray killed 3 for the memory (91 %) during the first evaluation
+(8 engines beside the training), and their restart failed, see the library's patches/env_runner_restart.py.
 
 ## Earlier experiments
 

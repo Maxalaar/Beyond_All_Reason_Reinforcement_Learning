@@ -119,7 +119,10 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
 - Restarts, without a supervisor (decided with the user, 2026-12-04; start_training.sh removed): only the library's two
   scripts are launched. The configuration sets Ray's own options: ray_memory_usage_threshold (0.91: Ray's memory
   monitor kills a worker), maximum_trial_failures (Tune's max_failures: resumes the trial from its last checkpoint,
-  fixed when a training starts); RLlib restarts a dead environment runner by default; the engines die with their
+  fixed when a training starts); RLlib restarts a dead environment runner only since the
+  library's patches/env_runner_restart.py (2026-12-26; before, Ray had deleted its environment creator, 425 kB with a
+  league: 3 runners of factories version_5 lost for good, killed while 8 engines of play_games.py played beside the
+  training; 3 engines at most beside it on marrvin); the engines die with their
   environment runner (setpriv --pdeathsig). Not yet seen in a real training. The failures are in the trial's
   error.txt, the memory in result.json (perf/ram_util_percent, the monitoring's performance/memory_used_percent).
 - Everything of a training is in its folder version_N (decided with the user, 2026-12-04): RLlib's trial and

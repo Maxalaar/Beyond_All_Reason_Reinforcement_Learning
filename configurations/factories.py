@@ -1,12 +1,19 @@
 """PPO training configuration — combined arms around a commander, with factories: no starting army, the units arrive
 from the factories during the whole game, the bases are drawn at random (combined_arms_commander_factories). Self-play
-and a league, as in the large arena's league, whose last weights it starts from (decided with the user, 2026-12-22).
+and a league (decided with the user, 2026-12-22).
 
 Why: in the large arena, everything was decided in one clash of 57 units a side, and an update learnt from ~14 games
 only, their steps used 10 times. Here units arriving all along the game leave choices, no side of the map is the same
 from a game to the next, and an update has 4 times more steps, used 3 times.
 
-The reward is the victory or the defeat only (the user's choice).
+Long games since version_3 (20 to 30 minutes): of the games of 6 to 12 minutes, 80 % were draws in version_2, ~3 games
+per update had a winner. version_3 played against AttackNearest only, stopped within the hour: the start already won 84 %
+of the long games, little was left to learn from it.
+
+Many more games per update since version_5 (the user's ideas, 2026-12-25): version_4 learnt nothing in 160 updates, 5 to
+6 finished games in each. A decision every 3 seconds instead of 1, and one unit in 5 learns (every unit plays).
+
+The reward is the victory or the defeat only, the same for the whole team (the user's choice).
 
 Usage (from this repository root):
     python ../Maxalaar_Reinforcement_Learning/scripts/train.py \
@@ -38,10 +45,12 @@ from beyond_all_reason_reinforcement_learning.victory_callback import VictoryCal
 
 environment_configuration = ReinforcementLearningEnvironmentConfiguration(
     # The time limit drawn for each game (the user's choice, 2026-12-24), so that the length of the game, in the
-    # observation, means something; the evaluations keep the scenario's 8 minutes
+    # observation, means something; long, so that nearly every game has a winner (the user's choice; 6 to 12 minutes in
+    # version_2: against itself, 40 % of the games were over before 12 minutes, 67 % before 20). The evaluations keep
+    # the scenario's 8 minutes
     # (play_games.py --scenario combined_arms_commander_factories).
     game=GameConfiguration(
-        scenario=replace(combined_arms_commander_factories, maximum_game_minutes=(6.0, 12.0)),
+        scenario=replace(combined_arms_commander_factories, maximum_game_minutes=(20.0, 30.0)),
         controllers=[Agent(), Agent()],
     ),
     # At most 50 allies and 50 enemies, the nearest (the user's choice, 2026-12-22), so that the observation stays small:
@@ -55,7 +64,9 @@ environment_configuration = ReinforcementLearningEnvironmentConfiguration(
         maximum_enemy_units=50,
         maximum_units_per_enemy_allyteam=50,
     ),
-    action=ActionConfiguration(),
+    # A decision every 3.2 seconds (32 frames, ~1 second, until version_4): 3 times more of the game in as many decisions;
+    # in between, the units go on with their order, the engine aims and shoots.
+    action=ActionConfiguration(decision_interval_frames=96),
     rewards=RewardWeights(damage_dealt=0.0, damage_received=0.0, kill=0.0, victory=1.0, defeat=-1.0),
     # A draw is worth 0. Cut at its time limit instead, the game went on with the value the critic expected: with 5 times
     # the enemy's units, not finishing was worth almost a victory (version_1, 63 % of draws).
@@ -132,28 +143,31 @@ configuration.is_multi_agents = True
 configuration.policies = {"shared_policy"}
 configuration.policy_mapping_function = lambda agent_id, episode, **kwargs: "shared_policy"
 
+# One unit in 5 learns, drawn at its birth, and the commander always (it carries the critic's observation, alive during
+# the whole game): the units of a team live the same moments with the same advantage, a batch holds more games instead.
+configuration.learning_agent_share = 0.2
+
 # ── League: half self-play, half against the policy's earlier checkpoints (version_N/league/) ──
 configuration.league = LeagueConfiguration(
     self_play_share=0.5,
-    checkpoint_frequency=100,
+    checkpoint_frequency=20,  # an update lasts ~5 times longer since version_5 (100 before)
     number_checkpoints_to_keep=20,
 )
 
-# ── Start: the weights of the large arena's league, version_1 at checkpoint_000171, its last one (its module only) ──
+# ── Start: version_2 at its update 10, its policy still version_1's last one, its critic already learning that a draw
+# is worth 0 (its module only) ──
 # Relative to this repository root, where the training scripts run; train.py's --initialization_checkpoint_path
 # replaces it.
 configuration.initialization_checkpoint_path = Path(
-    "experiments/marrvin/combined_arms_commander_large_arena_league_ppo_large_machine/"
-    "reinforcement_learning/base/version_1/"
+    "experiments/marrvin/factories/base/version_2/training/"
     "GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment."
-    "RayMultiAgentEnvironment_23aba_00000_0_2026-12-20_17-12-22/"
-    "checkpoint_000171"
+    "RayMultiAgentEnvironment_e3648_00000_0_2026-12-24_10-46-27/"
+    "checkpoint_000000"
 )
 
-# The critic alone learns first (the user's idea, 2026-12-24): the start's critic does not know that a draw is worth 0,
-# nor the length of the game. ~1 hour; the end of a game reaches the values of its beginning little by little, ~18
-# decisions per iteration (lambda_gae 0.95).
-configuration.number_critic_only_iterations = 15
+# The critic alone learns first (the user's idea, 2026-12-24): the start's critic does not know the long
+# games. As many games as the 15 updates of version_4.
+configuration.number_critic_only_iterations = 4
 
 # ── Environment ───────────────────────────────────────────────────────────────
 configuration.disable_environment_checking = True
@@ -163,7 +177,9 @@ configuration.compress_observations = False
 
 # ── PPO hyperparameters ───────────────────────────────────────────────────────
 configuration.training_name = "base"
-configuration.gamma = 0.995
+# 0.995 until version_2: a victory 20 minutes later (1125 decisions) was worth 0.4 % of itself, 10 % with 0.998, 47 % with
+# a decision every 3.2 seconds (version_5).
+configuration.gamma = 0.998
 configuration.lambda_gae = 0.95
 configuration.learning_rate = 3e-4
 configuration.gradient_clip = 0.5
@@ -212,8 +228,8 @@ configuration.callback = VictoryCallback
 configuration.stopping_criterion = None
 
 # ── Checkpoints: the 10 latest (11-13 MB each) ───────────────────────────────
-# Every 10 iterations: no restart for the RAM is expected here, and a checkpoint with its ONNX export takes ~15 s.
-configuration.checkpoint_frequency = 10
+# Every 2 iterations (10 until version_4, whose updates were shorter): a checkpoint with its ONNX export takes ~15 s.
+configuration.checkpoint_frequency = 2
 # Tune resumes the trial from its last checkpoint after a failure (a worker killed for the memory, an engine lost),
 # up to 5 times over the whole training: version_0 diverged, and its 100 restarts from the same broken checkpoint each
 # diverged again (training.log 11 GB, 2026-12-07).

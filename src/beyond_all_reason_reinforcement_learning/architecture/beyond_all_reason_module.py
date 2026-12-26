@@ -302,6 +302,11 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI, TargetNetworkAPI, I
         critic_space = config.get("critic_observation_space") or self.observation_space
         self.centralized_critic = CentralizedCritic(critic_space, config, activation_class)
 
+        # On CUDA, PyTorch's memory-efficient attention gave NaN gradients with a finite output (factories version_4,
+        # 2026-12-25, a Quadro P6000: the critic's attention between alliances, 39 % of the minibatches once it
+        # appeared); the exact one gives none on the same weights. The sequences are a few tokens: nothing to save.
+        torch.backends.cuda.enable_mem_efficient_sdp(False)
+        torch.backends.cuda.enable_flash_sdp(False)
         self.to(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
         # Without Ray (a team played by a checkpoint, in scripts/play_games.py): is_env_runner_process would start it.
         if ray.is_initialized() and not is_env_runner_process():
