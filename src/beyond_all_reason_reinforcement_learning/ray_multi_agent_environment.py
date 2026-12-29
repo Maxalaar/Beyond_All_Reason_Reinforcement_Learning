@@ -11,7 +11,8 @@ videos/<experimentation_name>_<date and time>.mp4 (experimentation_name: given b
 relative to the working directory (the repository root). From display_episodes.py:
 ``--environment_configuration '{"game_speed": 2, "interface": "cinematic", "video": true}'``.
 
-All agents share the same observation and action spaces (homogeneous, shared policy).
+All agents share the same observation and action spaces, whatever their policy (one for all, or the commander's apart:
+policies.py).
 Each agent's infos give its alliance (critic_group) and the decision step counted from the reset (critic_time), for a
 critic per alliance (Maxalaar_Reinforcement_Learning's group_critic).
 An agent whose unit dies stops acting. By default it stays in the episode: RLlib keeps its last action hanging, adds
@@ -51,6 +52,7 @@ from gymnasium import spaces
 from ray.rllib import MultiAgentEnv
 
 from beyond_all_reason_reinforcement_learning.checkpoint_controller import CheckpointPlayers
+from beyond_all_reason_reinforcement_learning.policies import first_built_agents
 
 # Where "video": true records, relative to the working directory (the repository root, see .gitignore).
 VIDEOS_DIRECTORY = Path("videos")
@@ -126,9 +128,14 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
         self.possible_agents = [
             agent for agent in self._env.possible_agents if not self._checkpoint_players.plays(agent)
         ]
-        # Each team of agents sees with its own observation (Agent(observation=...)); those RLlib trains share one
-        # policy, hence one observation.
-        self.observation_spaces = {agent: self._env.observation_space(agent) for agent in self.possible_agents}
+        # And one of the units built during the game, the first of each team with factories: RLlib asks the possible
+        # agents for the spaces of each policy, and no unit placed may have the policy of the units built (policies.py).
+        built = first_built_agents(self._env)
+        self.possible_agents += [agent for agent in built if not self._checkpoint_players.plays(agent)]
+        placed = {agent: built.get(agent, agent) for agent in self.possible_agents}
+        # Each team of agents sees with its own observation (Agent(observation=...)); those RLlib trains share their
+        # policies, hence one observation.
+        self.observation_spaces = {agent: self._env.observation_space(placed[agent]) for agent in self.possible_agents}
         self._critic_apart = bool(env_config.get("critic_observation_once_per_alliance", False))
         if self._critic_apart:
             if not all(any(_is_critic_key(key) for key in space.spaces) for space in self.observation_spaces.values()):
@@ -141,11 +148,11 @@ class RayMultiAgentEnvironment(MultiAgentEnv):
                 agent: spaces.Dict({key: box for key, box in space.spaces.items() if self._kept(key)})
                 for agent, space in self.observation_spaces.items()
             }
-        self.action_spaces = {agent: self._env.action_space(agent) for agent in self.possible_agents}
+        self.action_spaces = {agent: self._env.action_space(placed[agent]) for agent in self.possible_agents}
         team_spaces = list(self.observation_spaces.values())
         if any(space != team_spaces[0] for space in team_spaces):
             raise ValueError(
-                "the teams of agents trained together share one policy: they need the same observation, give "
+                "the teams of agents trained together share their policies: they need the same observation, give "
                 "Agent(observation=...) only to the teams a checkpoint plays"
             )
 

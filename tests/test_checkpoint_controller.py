@@ -29,7 +29,7 @@ from beyond_all_reason_reinforcement_learning.checkpoint_controller import (  # 
     CHECKPOINT_FILE,
     Checkpoint,
     CheckpointPlayers,
-    load_policy,
+    load_policies,
     team_controller,
     team_outcome,
     trained_observation,
@@ -58,7 +58,13 @@ def environment_configuration(observation_configuration=None, controllers=None):
     )
 
 
-def exported_checkpoint(directory: Path, observation_configuration: ObservationConfiguration, critic_apart=False):
+def exported_checkpoint(
+    directory: Path,
+    observation_configuration: ObservationConfiguration,
+    critic_apart=False,
+    policy="shared_policy",
+    seed=0,
+):
     """A checkpoint folder whose policy, a small BeyondAllReasonModule trained on ``observation_configuration`` in
     version 3 (the only one the module reads), is exported as a training exports it. Returns the module.
     ``critic_apart``: trained with the critic's observation apart (critic_observation_once_per_alliance)."""
@@ -73,7 +79,7 @@ def exported_checkpoint(directory: Path, observation_configuration: ObservationC
     if critic_apart:
         space = gym.spaces.Dict({key: box for key, box in space.spaces.items() if not key.startswith("critic_")})
         model_config["critic_observation_space"] = critic_observation_space(configuration)
-    torch.manual_seed(0)
+    torch.manual_seed(seed)
     module = BeyondAllReasonModule(
         observation_space=space, action_space=environment.action_space("team0_unit_0"), model_config=model_config
     )
@@ -81,7 +87,7 @@ def exported_checkpoint(directory: Path, observation_configuration: ObservationC
     (directory / CHECKPOINT_FILE).touch()
     export_policy(
         module,
-        directory / "policies" / "shared_policy",
+        directory / "policies" / policy,
         {"environment_configuration": {"configuration": configuration}},
     )
     return module
@@ -122,6 +128,48 @@ def test_a_checkpoint_plays_its_exported_policy_on_the_observation_it_was_traine
     assert np.allclose([action["target"] for action in actions.values()], expected["target"].numpy(), atol=1e-4)
 
 
+def test_a_checkpoint_of_two_policies_gives_the_commander_its_own(tmp_path):
+    from beyond_all_reason_environment.scenarios import combined_arms_commander_factories
+
+    trained_on = ObservationConfiguration(maximum_weapons_per_unit=1, maximum_enemy_units=3)
+    modules = {
+        policy: exported_checkpoint(tmp_path, trained_on, policy=policy, seed=seed)
+        for seed, policy in enumerate(("commander_policy", "unit_policy"))
+    }
+    game = GameConfiguration(combined_arms_commander_factories, [AttackNearest(), Checkpoint(tmp_path)])
+    environment = ReinforcementLearningEnvironment(ReinforcementLearningEnvironmentConfiguration(game=game))
+    space = environment.observation_space("team1_unit_0")
+    observations = {f"team1_unit_{index}": space.sample() for index in (0, 1, 2, 10)}
+    for agent_observation in observations.values():
+        agent_observation["command_mask"][:] = 1.0
+    players = CheckpointPlayers.of(environment)
+    assert players.plays("team1_unit_0") and players.plays("team1_unit_10") and not players.plays("team0_unit_0")
+    actions = players.actions(observations)
+    assert set(actions) == set(observations)
+
+    def target(policy: str, agent: str) -> np.ndarray:
+        module = modules[policy]
+        batch = {key: torch.from_numpy(observations[agent][key])[None] for key in space.spaces}
+        with torch.no_grad():
+            inputs = module.forward_inference({Columns.OBS: batch})[Columns.ACTION_DIST_INPUTS]
+        return module.get_inference_action_dist_cls().from_logits(inputs).to_deterministic().sample()["target"][0].numpy()
+
+    for agent, action in actions.items():
+        own, other = ("commander_policy", "unit_policy") if agent == "team1_unit_0" else ("unit_policy", "commander_policy")
+        assert np.allclose(action["target"], target(own, agent), atol=1e-4), agent
+        assert not np.allclose(action["target"], target(other, agent), atol=1e-4), agent
+    # Without its commander: the units alone are asked to decide.
+    del observations["team1_unit_0"]
+    assert set(players.actions(observations)) == set(observations)
+
+
+def test_a_checkpoint_whose_policies_are_not_the_roles_is_refused(tmp_path):
+    for policy in ("commander_policy", "another"):
+        exported_checkpoint(tmp_path, ObservationConfiguration(), policy=policy)
+    with pytest.raises(ValueError, match="another"):
+        Checkpoint(tmp_path)
+
+
 def test_a_checkpoint_without_exported_policy_says_how_to_export_it(tmp_path):
     with pytest.raises(ValueError, match="export_policies.py"):
         Checkpoint(tmp_path)
@@ -132,7 +180,7 @@ def test_a_checkpoint_of_another_observation_is_refused(tmp_path):
     checkpoint = Checkpoint(tmp_path, observation=ObservationConfiguration(maximum_weapons_per_unit=2, version=3))
     environment = ReinforcementLearningEnvironment(environment_configuration(controllers=[Agent(), checkpoint]))
     with pytest.raises(ValueError, match="actor_self_weapons"):
-        load_policy(checkpoint, environment.observation_space("team1_unit_0"))
+        load_policies(checkpoint, environment.observation_space("team1_unit_0"))
 
 
 def test_an_observation_saved_before_the_versions_is_version_1():
@@ -223,5 +271,5 @@ def test_a_policy_trained_with_the_critic_apart_plays_where_the_observation_has_
     environment = ReinforcementLearningEnvironment(environment_configuration(controllers=[Agent(), checkpoint]))
     played = environment.observation_space("team1_unit_0")
     assert any(key.startswith("critic_") for key in played.spaces)  # the environment gives them, unread
-    policy = load_policy(checkpoint, played)
+    policy = load_policies(checkpoint, played)["shared_policy"]
     assert not any(entry["name"].startswith("critic_") for entry in policy.inputs)

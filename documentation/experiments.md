@@ -384,6 +384,38 @@ In the league, over the last 50 games against the start: 0.51 at update 41, 0.66
 From update 44 on, 15 environment runners instead of 18: Ray killed 3 for the memory (91 %) during the first evaluation
 (8 engines beside the training), and their restart failed, see the library's patches/env_runner_restart.py.
 
+Stopped by the user at update 170 (checkpoint_000084, 2026-12-27): no measurable gain since update 80 (in the league at
+update 170: 0.65 to 0.69 against updates 1 to 60, ~0.50 against 80 to 120, 0.43 and 0.46 against 140 and 160). Seen by
+the user on videos (videos/factories/version_5_update_170/): the commander seeks the fight with the enemy's, and a won
+game is not finished, units asleep in a corner.
+
+### factories, version_6 (marrvin, 2026-12-27 to 2026-12-29)
+
+version_5 with a policy for the commander and one for every other unit, copies of version_5's at update 170, and one
+critic for the team, version_5's; gamma 0.996 instead of 0.998, to win sooner; the critic alone for 4 updates.
+Two differences come with the two policies: the gradient of each network is clipped apart (policy and critic together
+before), and the minibatches are shuffled from the first epoch (from the second before).
+Checked first on a throwaway run of 6 updates in the real game (batches 4 times smaller): resumed after a failure with its
+three networks, a killed environment runner restarted, no invalid gradient, explained variance of the critic 0.96 to 0.98.
+
+Stopped by the user at update 183 (2026-12-29, checkpoint_000090 at update 182), after 45 h without a failure. Against its
+start (version_5 at update 170), 400 games of 20 to 30 minutes, sides swapped, no exploration; the reward is victories
+minus defeats:
+
+| Update | Victories | Defeats | Draws | Reward | Score |
+|---|---|---|---|---|---|
+| 60 | 49.8 % | 38.5 % | 11.8 % | +0.11 ± 0.09 | 0.56 |
+| 120 | 56.5 % | 29.2 % | 14.2 % | +0.27 ± 0.09 | 0.64 |
+| 180 | 63.0 % | 29.8 % | 7.2 % | +0.33 ± 0.09 | 0.67 |
+
+Better from 60 to 180 (+0.22 ± 0.13); from 120 to 180 the gain is within the margin. In training, the games became shorter
+(14.7 to 13.3 minutes) and the draws fewer (14 % to 8 %). The league's 50 latest games against the start did not show it: 0.65 at
+update 28 already, 0.65 at update 183.
+
+Update 182 (checkpoint_000090) against the two baselines, on the scenario's 8 minutes, 100 games each (about ± 10 points):
+AttackNearest(move_commander=False) **57 % victories, 17 % defeats, 26 % draws** (version_1's update 340: 42, 14, 44); the policy
+from before the factories **64 %, 10 %, 26 %** (50, 16, 34).
+
 ## Earlier experiments
 
 - **pawn_curriculum** (stages numbered from 1): 1v1 and 5v5 against Passive reach 90 % victories in ~30 min. 5v5

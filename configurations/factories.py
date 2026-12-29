@@ -13,6 +13,9 @@ of the long games, little was left to learn from it.
 Many more games per update since version_5 (the user's ideas, 2026-12-25): version_4 learnt nothing in 160 updates, 5 to
 6 finished games in each. A decision every 3 seconds instead of 1, and one unit in 5 learns (every unit plays).
 
+A policy for the commander since version_6 (the user's idea, 2026-12-27): in version_5, it went and fought the enemy's
+commander as any unit would. Both policies start as copies of version_5's, with one critic for the whole team.
+
 The reward is the victory or the defeat only, the same for the whole team (the user's choice).
 
 Usage (from this repository root):
@@ -35,8 +38,11 @@ from beyond_all_reason_environment import (
 from beyond_all_reason_environment.scenarios import combined_arms_commander_factories
 from maxalaar_reinforcement_learning.configuration.experimentation_configuration import ExperimentationConfiguration
 from maxalaar_reinforcement_learning.configuration.league_configuration import LeagueConfiguration
+from maxalaar_reinforcement_learning.evaluation.play_against_initial_policy import play_against_initial_policy
 
+from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_critic import BeyondAllReasonCritic
 from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_module import BeyondAllReasonModule
+from beyond_all_reason_reinforcement_learning.policies import ROLE_POLICIES, policy_mapping
 from beyond_all_reason_reinforcement_learning.ray_multi_agent_environment import (
     critic_observation_space,
     group_observation_key_spaces,
@@ -114,7 +120,11 @@ configuration.architecture_configuration = {
     "terrain_cnn_channels": [16, 32, 32],
     "action_hidden_sizes": [64, 32],
     "activation_function_class": nn.ReLU,
-    # Centralized critic
+    # The critic is apart, one for both policies.
+    "centralized_critic": False,
+}
+configuration.group_critic_architecture = BeyondAllReasonCritic
+configuration.group_critic_architecture_configuration = {
     "critic_d": 64,
     "critic_entity_projector_hidden_sizes": [64],
     "critic_weapon_projector_hidden_sizes": [32],
@@ -127,9 +137,10 @@ configuration.architecture_configuration = {
     "critic_global_feedforward_size": 128,
     "critic_context_projector_hidden_sizes": [],
     "critic_terrain_cnn_channels": [16, 32, 32],
-    # The critic's observation, apart from the units' (critic_observation_once_per_alliance).
-    "critic_observation_space": critic_observation_space(environment_configuration),
+    "activation_function_class": nn.ReLU,
 }
+# The critic's observation, apart from the units' (critic_observation_once_per_alliance).
+configuration.group_critic_observation_space = critic_observation_space(environment_configuration)
 
 # ── Ray: an object store of 16 GB (/dev/shm, 95 GB here); capped, as Ray's default (30 % of the RAM) let it grow ──
 factories.ray_object_store_memory = 16 * 1024**3
@@ -138,10 +149,11 @@ factories.ray_object_store_memory = 16 * 1024**3
 # killed trial from its last checkpoint (maximum_trial_failures). The engines leak ~0.25 GB/h.
 factories.ray_memory_usage_threshold = 0.91
 
-# ── Multi-agent: up to 100 units alive at once per side, each one an agent born with it; shared policy ──
+# ── Multi-agent: up to 100 units alive at once per side, each one an agent born with it ──
+# The commander has its policy, every other unit shares the other (policies.py).
 configuration.is_multi_agents = True
-configuration.policies = {"shared_policy"}
-configuration.policy_mapping_function = lambda agent_id, episode, **kwargs: "shared_policy"
+configuration.policies = ROLE_POLICIES
+configuration.policy_mapping_function = policy_mapping(combined_arms_commander_factories)
 
 # One unit in 5 learns, drawn at its birth, and the commander always (it carries the critic's observation, alive during
 # the whole game): the units of a team live the same moments with the same advantage, a batch holds more games instead.
@@ -154,19 +166,18 @@ configuration.league = LeagueConfiguration(
     number_checkpoints_to_keep=20,
 )
 
-# ── Start: version_2 at its update 10, its policy still version_1's last one, its critic already learning that a draw
-# is worth 0 (its module only) ──
+# ── Start: version_5 at its last update (170): both policies are copies of its policy, the critic is its critic ──
 # Relative to this repository root, where the training scripts run; train.py's --initialization_checkpoint_path
 # replaces it.
 configuration.initialization_checkpoint_path = Path(
-    "experiments/marrvin/factories/base/version_2/training/"
+    "experiments/marrvin/factories/base/version_5/training/"
     "GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment."
-    "RayMultiAgentEnvironment_e3648_00000_0_2026-12-24_10-46-27/"
-    "checkpoint_000000"
+    "RayMultiAgentEnvironment_a2cbb_00000_0_2026-12-25_12-02-12/"
+    "checkpoint_000084"
 )
 
-# The critic alone learns first (the user's idea, 2026-12-24): the start's critic does not know the long
-# games. As many games as the 15 updates of version_4.
+# The critic alone learns first (the user's idea, 2026-12-24): the start's critic does not know the new
+# gamma.
 configuration.number_critic_only_iterations = 4
 
 # ── Environment ───────────────────────────────────────────────────────────────
@@ -178,8 +189,9 @@ configuration.compress_observations = False
 # ── PPO hyperparameters ───────────────────────────────────────────────────────
 configuration.training_name = "base"
 # 0.995 until version_2: a victory 20 minutes later (1125 decisions) was worth 0.4 % of itself, 10 % with 0.998, 47 % with
-# a decision every 3.2 seconds (version_5).
-configuration.gamma = 0.998
+# a decision every 3.2 seconds (version_5). 0.996 since version_6, to win sooner (the user's choice, 2026-12-27: units slept
+# in a corner instead of finishing a won game): 22 % for a victory 20 minutes later, 68 % for 5 minutes.
+configuration.gamma = 0.996
 configuration.lambda_gae = 0.95
 configuration.learning_rate = 3e-4
 configuration.gradient_clip = 0.5
@@ -220,7 +232,12 @@ configuration.number_cpus_per_learner = 1
 configuration.number_gpus_per_learner = 1
 
 # ── Evaluation ────────────────────────────────────────────────────────────────
-configuration.evaluation_interval = None
+# Against the policy the training started from (the user's idea, 2026-12-29): the progress of the self-play. 200 games,
+# a reward within ± 0.13; on the training's 18 engines, ~20 minutes (estimated: play_games.py played 12 games per
+# minute on 18 engines), every 20 updates, which last ~5 hours.
+configuration.evaluation_function = play_against_initial_policy
+configuration.evaluation_interval = 20
+configuration.evaluation_duration = 200
 
 # ── No stopping criterion: stopped by hand ───────────────────────────────────
 # VictoryCallback still reports the rates (seen from one side) and the draws.

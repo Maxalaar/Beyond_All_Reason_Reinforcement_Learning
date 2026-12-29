@@ -90,6 +90,13 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   starts from a checkpoint of version 3. A draw is worth 0 with the environment's time_limit_ends_game=True; without it,
   the time limit cuts the game and the learning goes on with the critic's value. The user refuses that a draw count as a
   defeat (2026-12-23).
+- A policy for the commander, one critic (decided with the user, 2026-12-27; factories version_6): commander_policy and
+  unit_policy (policies.py, by the agent's name; the placed units of a scenario take the first numbers), the same
+  architecture, model_config["centralized_critic"] = False, and one BeyondAllReasonCritic for the team
+  (configuration.group_critic_architecture, the library's group_critic/critic_module.py), so the same advantage for the
+  commander and the units. The three are saved, resumed and put in the league together; a checkpoint of one policy starts
+  all three (copies) and still plays every unit in play_games.py. RayMultiAgentEnvironment.possible_agents holds one
+  unit to be built per team with factories (RLlib reads each policy's spaces from the possible agents).
 - APPO (2026-12-03): BeyondAllReasonModule has a target network (_target_actor, a copy of the actor made by the learner
   only, out of the weights sent to the env runners; the parameters keep their names). The critic per alliance is one
   pipeline for PPO and APPO (decided with the user, 2026-12-03): the same environment options, critic table

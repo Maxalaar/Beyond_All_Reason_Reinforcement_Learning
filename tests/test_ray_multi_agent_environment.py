@@ -234,7 +234,8 @@ def test_a_checkpoint_plays_with_the_observation_it_was_trained_on(monkeypatch):
     import beyond_all_reason_reinforcement_learning.checkpoint_controller as checkpoint_controller
 
     loaded = []
-    monkeypatch.setattr(checkpoint_controller, "load_policy", lambda checkpoint, space: loaded.append(space))
+    monkeypatch.setattr(checkpoint_controller, "_load_policy", lambda directory, space: loaded.append(space))
+    monkeypatch.setattr(checkpoint_controller, "policy_directories", lambda path: {"shared_policy": path})
     opponent = checkpoint_controller.Checkpoint("old", observation=ObservationConfiguration(maximum_weapons_per_unit=1))
 
     environment = RayMultiAgentEnvironment(versus(opponent))
@@ -242,6 +243,32 @@ def test_a_checkpoint_plays_with_the_observation_it_was_trained_on(monkeypatch):
     assert environment.possible_agents == ["team0_unit_0"]
     assert environment.observation_spaces["team0_unit_0"]["self_weapons"].shape[0] == 4
     assert [space["self_weapons"].shape[0] for space in loaded] == [1]
+
+
+def test_the_units_built_have_an_agent_among_the_possible_ones():
+    from beyond_all_reason_environment.controllers import Agent, AttackNearest
+    from beyond_all_reason_environment.game import GameConfiguration
+    from beyond_all_reason_environment.reinforcement_learning_environment_configuration import (
+        ReinforcementLearningEnvironmentConfiguration,
+    )
+    from beyond_all_reason_environment.scenarios import combined_arms_commander_factories
+
+    from beyond_all_reason_reinforcement_learning.policies import policy_mapping
+
+    for controllers, agents in (
+        ([Agent(), Agent()], ["team0_unit_0", "team1_unit_0", "team0_unit_1", "team1_unit_1"]),
+        ([AttackNearest(), Agent()], ["team1_unit_0", "team1_unit_1"]),
+    ):
+        game = GameConfiguration(combined_arms_commander_factories, controllers)
+        configuration = ReinforcementLearningEnvironmentConfiguration(game=game)
+        environment = RayMultiAgentEnvironment({"configuration": configuration})
+        assert environment.possible_agents == agents
+        assert set(environment.observation_spaces) == set(environment.action_spaces) == set(agents)
+        policy_of = policy_mapping(game.scenario)
+        # Placed: the commander alone. Whatever RLlib gives besides the agent's name.
+        assert [policy_of(agent, None, worker=1) for agent in agents] == (
+            ["commander_policy"] * (len(agents) // 2) + ["unit_policy"] * (len(agents) // 2)
+        )
 
 
 def test_the_teams_rllib_trains_together_need_one_observation():

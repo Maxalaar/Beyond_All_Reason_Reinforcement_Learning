@@ -44,6 +44,8 @@ Actor model configuration keys (all optional — defaults match a small network)
     activation_function_class       type  PyTorch activation class              (nn.ReLU)
     critic_observation_space        Dict  the critic's observation, when the agents' has not its keys
                                           (ray_multi_agent_environment.critic_observation_space)
+    centralized_critic              bool  False: no critic here, a policy whose critic is the one of several
+                                          policies (BeyondAllReasonCritic, beyond_all_reason_critic.py)   (True)
 The critic's: centralized_critic.py.
 """
 
@@ -192,6 +194,29 @@ def action_distribution_class(action_space) -> type[TorchMultiDistribution]:
     return Distribution
 
 
+def use_exact_attention() -> None:
+    """On CUDA, PyTorch's memory-efficient attention gave NaN gradients with a finite output (factories version_4,
+    2026-12-25, a Quadro P6000: the critic's attention between alliances, 39 % of the minibatches once it appeared); the
+    exact one gives none on the same weights. The sequences are a few tokens: nothing to save."""
+    torch.backends.cuda.enable_mem_efficient_sdp(False)
+    torch.backends.cuda.enable_flash_sdp(False)
+
+
+def widened_context(state: dict[str, Any], own: dict[str, torch.Tensor]) -> dict[str, Any]:
+    """``state`` for the module of weights ``own``, whose context can have more features than when it was saved
+    (observation version 3, before the length of the game): the new ones, at the end of the context, start with weights
+    of 0, so that the policy and the critic give what they gave."""
+    widened = dict(state)
+    for name, value in state.items():
+        # Its first layer, alone or followed by others.
+        if name.endswith(("context_projector.weight", "context_projector.0.weight")) and name in own:
+            missing = own[name].shape[1] - value.shape[1]
+            if missing > 0:
+                value = torch.as_tensor(value)
+                widened[name] = torch.cat([value, value.new_zeros(value.shape[0], missing)], dim=1)
+    return widened
+
+
 class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI, TargetNetworkAPI, InferenceOnlyAPI):
     @override(TorchRLModule)
     def get_inference_action_dist_cls(self) -> type[TorchDistribution]:
@@ -299,14 +324,12 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI, TargetNetworkAPI, I
         # ── Centralized critic (fully separate weights) ────────────────────────────
         # Its observation: model_config["critic_observation_space"] when the environment gives it apart, once per
         # alliance (RayMultiAgentEnvironment with critic_observation_once_per_alliance), else the agents'.
-        critic_space = config.get("critic_observation_space") or self.observation_space
-        self.centralized_critic = CentralizedCritic(critic_space, config, activation_class)
+        self.centralized_critic = None
+        if config.get("centralized_critic", True):
+            critic_space = config.get("critic_observation_space") or self.observation_space
+            self.centralized_critic = CentralizedCritic(critic_space, config, activation_class)
 
-        # On CUDA, PyTorch's memory-efficient attention gave NaN gradients with a finite output (factories version_4,
-        # 2026-12-25, a Quadro P6000: the critic's attention between alliances, 39 % of the minibatches once it
-        # appeared); the exact one gives none on the same weights. The sequences are a few tokens: nothing to save.
-        torch.backends.cuda.enable_mem_efficient_sdp(False)
-        torch.backends.cuda.enable_flash_sdp(False)
+        use_exact_attention()
         self.to(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
         # Without Ray (a team played by a checkpoint, in scripts/play_games.py): is_env_runner_process would start it.
         if ray.is_initialized() and not is_env_runner_process():
@@ -314,19 +337,9 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI, TargetNetworkAPI, I
 
     @override(TorchRLModule)
     def set_state(self, state: dict[str, Any]) -> None:
-        """Also the weights of a policy whose context had fewer features (observation version 3, before the length of the
-        game): the new ones, at the end of the context, start with weights of 0, so that the policy and the critic give
-        what they gave."""
-        own = self.state_dict()
-        widened = dict(state)
-        for name, value in state.items():
-            # Its first layer, alone or followed by others.
-            if name.endswith(("context_projector.weight", "context_projector.0.weight")) and name in own:
-                missing = own[name].shape[1] - value.shape[1]
-                if missing > 0:
-                    value = torch.as_tensor(value)
-                    widened[name] = torch.cat([value, value.new_zeros(value.shape[0], missing)], dim=1)
-        super().set_state(widened)
+        """Also the weights of a policy whose context had fewer features (widened_context). A policy without critic
+        leaves those of the critic (RLlib ignores the names a module has not)."""
+        super().set_state(widened_context(state, self.state_dict()))
 
     # ── Encoding ──────────────────────────────────────────────────────────────────
 
@@ -435,5 +448,7 @@ class BeyondAllReasonModule(TorchRLModule, ValueFunctionAPI, TargetNetworkAPI, I
         batch: dict[str, Any],
         embeddings: Any | None = None,
     ) -> torch.Tensor:
+        if self.centralized_critic is None:
+            raise ValueError("this policy has no critic (centralized_critic False): BeyondAllReasonCritic is its critic")
         # The value of the unit's alliance, seen from no unit: the same for every unit of an alliance.
         return self.centralized_critic(batch[Columns.OBS])  # (B,)

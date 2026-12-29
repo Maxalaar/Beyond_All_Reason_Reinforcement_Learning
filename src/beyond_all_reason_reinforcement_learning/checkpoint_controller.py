@@ -9,6 +9,9 @@ Maxalaar_Reinforcement_Learning's export/policy_export.py, during the training o
 with the observation its policy.json says it was trained on: the policy plays whatever the architecture and the
 observation of the environment became since. The ONNX gives the action itself, the most likely one (no exploration):
 the action distribution is inside it, so the code here needs none.
+
+A checkpoint of several policies (policies.py: the commander's and the units') gives each unit its own; the only policy
+of an older checkpoint plays every unit.
 """
 
 import ast
@@ -24,6 +27,13 @@ from beyond_all_reason_environment.controllers import Agent, Controller
 from beyond_all_reason_environment.reinforcement_learning_environment_configuration import ObservationConfiguration
 from ray.rllib.utils.serialization import gym_space_from_dict
 
+from beyond_all_reason_reinforcement_learning.policies import (
+    COMMANDER_POLICY,
+    ROLE_POLICIES,
+    UNIT_POLICY,
+    commander_agents,
+)
+
 # What marks a folder as a checkpoint, and where it keeps its exported policies (policy_export.py). A checkpoint
 # received from another machine (scripts/synchronize.py of Maxalaar_Reinforcement_Learning) holds its
 # exported policies only, without RLlib's files: it is a checkpoint too.
@@ -32,15 +42,15 @@ POLICIES = "policies"
 DESCRIPTION_FILE = "policy.json"
 
 
-def policy_directory(checkpoint_path: Path) -> Path:
-    """The folder of the exported policy of a checkpoint: its only one."""
-    directories = sorted(path.parent for path in (checkpoint_path / POLICIES).glob(f"*/{DESCRIPTION_FILE}"))
-    if len(directories) != 1:
+def policy_directories(checkpoint_path: Path) -> dict[str, Path]:
+    """The folder of each exported policy of a checkpoint, by name: its only one, or one per role (policies.py)."""
+    directories = {path.parent.name: path.parent for path in (checkpoint_path / POLICIES).glob(f"*/{DESCRIPTION_FILE}")}
+    if len(directories) != 1 and set(directories) != ROLE_POLICIES:
         raise ValueError(
-            f"{checkpoint_path}: {len(directories)} exported policies, one expected; export it with "
-            "python ../Maxalaar_Reinforcement_Learning/scripts/export_policies.py <checkpoint>"
+            f"{checkpoint_path}: exported policies {sorted(directories)}, one expected, or {sorted(ROLE_POLICIES)}; "
+            "export it with python ../Maxalaar_Reinforcement_Learning/scripts/export_policies.py <checkpoint>"
         )
-    return directories[0]
+    return directories
 
 
 def trained_observation(description: dict) -> ObservationConfiguration:
@@ -66,8 +76,13 @@ class Checkpoint(Agent):
         # Absolute: Ray's workers may not share the working directory.
         object.__setattr__(self, "path", str(Path(self.path).resolve()))
         if self.observation is None:
-            description = json.loads((policy_directory(Path(self.path)) / DESCRIPTION_FILE).read_text())
-            object.__setattr__(self, "observation", trained_observation(description))
+            observations = [
+                trained_observation(json.loads((directory / DESCRIPTION_FILE).read_text()))
+                for directory in policy_directories(Path(self.path)).values()
+            ]
+            if any(observation != observations[0] for observation in observations):
+                raise ValueError(f"{self.path}: its policies were trained on different observations")
+            object.__setattr__(self, "observation", observations[0])
 
     @property
     def label(self) -> str:
@@ -104,9 +119,16 @@ class ExportedPolicy:
         return {"/".join(entry["action_path"]): value for entry, value in zip(self.outputs, values)}
 
 
-def load_policy(checkpoint: Checkpoint, observation_space) -> ExportedPolicy:
-    """The exported policy of ``checkpoint``, which must have been trained on this observation."""
-    policy = ExportedPolicy(policy_directory(Path(checkpoint.path)))
+def load_policies(checkpoint: Checkpoint, observation_space) -> dict[str, ExportedPolicy]:
+    """The exported policies of ``checkpoint`` by name, which must have been trained on this observation."""
+    return {
+        name: _load_policy(directory, observation_space)
+        for name, directory in policy_directories(Path(checkpoint.path)).items()
+    }
+
+
+def _load_policy(directory: Path, observation_space) -> ExportedPolicy:
+    policy = ExportedPolicy(directory)
     trained, played = (
         {key: space.shape for key, space in spaces.spaces.items()}
         for spaces in (policy.observation_space, observation_space)
@@ -117,37 +139,51 @@ def load_policy(checkpoint: Checkpoint, observation_space) -> ExportedPolicy:
         played = {key: shape for key, shape in played.items() if not key.startswith("critic_")}
     if trained != played:
         differences = sorted(key for key in trained.keys() | played.keys() if trained.get(key) != played.get(key))
-        raise ValueError(f"{checkpoint.path} was trained on another observation; differences: {differences}")
+        raise ValueError(f"{directory} was trained on another observation; differences: {differences}")
     return policy
 
 
 class CheckpointPlayers:
     """The actions of the teams played by checkpoints; ``policies``: the policy by agent name prefix, a policy giving
-    the actions of a batch (ExportedPolicy)."""
+    the actions of a batch (ExportedPolicy); ``commander_policies``: by agent name, the policy of the agents that have
+    their own."""
 
-    def __init__(self, policies: dict[str, tuple]):
+    def __init__(self, policies: dict[str, ExportedPolicy], commander_policies: dict[str, ExportedPolicy] | None = None):
         self._policies = policies
+        self._commander_policies = commander_policies or {}
 
     @classmethod
     def of(cls, environment) -> "CheckpointPlayers":
         """The players of the Checkpoint teams of a ReinforcementLearningEnvironment, each on the observation of its
         team."""
-        return cls(
-            {
-                f"team{team}_": load_policy(controller, environment.observation_space(f"team{team}_unit_0"))
-                for team, controller in enumerate(environment.configuration.game.controllers)
-                if isinstance(controller, Checkpoint)
-            }
-        )
+        game = environment.configuration.game
+        policies, commander_policies = {}, {}
+        for team, controller in enumerate(game.controllers):
+            if not isinstance(controller, Checkpoint):
+                continue
+            prefix = f"team{team}_"
+            loaded = load_policies(controller, environment.observation_space(f"{prefix}unit_0"))
+            if len(loaded) == 1:
+                (policies[prefix],) = loaded.values()
+                continue
+            policies[prefix] = loaded[UNIT_POLICY]
+            for agent in commander_agents(game.scenario):
+                if agent.startswith(prefix):
+                    commander_policies[agent] = loaded[COMMANDER_POLICY]
+        return cls(policies, commander_policies)
 
     def plays(self, agent: str) -> bool:
         return agent.startswith(tuple(self._policies))
 
     def actions(self, observations: dict[str, dict]) -> dict[str, dict]:
-        """The action of every agent of ``observations`` that a checkpoint plays, one batch per team."""
+        """The action of every agent of ``observations`` that a checkpoint plays, one batch per team and policy."""
+        batches = [
+            (policy, [a for a in observations if a.startswith(prefix) and a not in self._commander_policies])
+            for prefix, policy in self._policies.items()
+        ]
+        batches += [(policy, [agent]) for agent, policy in self._commander_policies.items() if agent in observations]
         actions = {}
-        for prefix, policy in self._policies.items():
-            agents = [agent for agent in observations if agent.startswith(prefix)]
+        for policy, agents in batches:
             if not agents:
                 continue
             batch = {key: np.stack([observations[agent][key] for agent in agents]) for key in observations[agents[0]]}

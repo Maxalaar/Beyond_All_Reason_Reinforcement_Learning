@@ -211,6 +211,10 @@ The same structure as the actor, without an observing unit: positions absolute, 
 learned queries, one learned CLS token in place of $t_"self"$. *Called once per alliance and per time step*, its value
 copied to every unit of that alliance (now: once per unit, from the unit's point of view). One value head.
 
+Since 2026-12-27 (factories version_6), two policies, the commander's and the one of every other unit: two actors of
+the same architecture, each its own weights, and *one critic for both*, a module of its own (`BeyondAllReasonCritic`).
+Every unit of an alliance, its commander too, gets the same advantage at a time step.
+
 #fit(diagram(
   spacing: (5mm, 9mm),
   edge-stroke: 0.6pt,

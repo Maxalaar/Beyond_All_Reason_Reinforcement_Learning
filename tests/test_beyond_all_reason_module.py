@@ -320,3 +320,36 @@ def test_the_target_actor_is_a_delayed_copy_kept_from_the_env_runners():
         )
     # The weights sent to the env runners, whose modules have no copy.
     assert set(module.get_state(inference_only=True)) == names
+
+
+def test_the_critic_of_several_policies_and_a_policy_without_critic_start_from_a_policy_with_its_critic():
+    from beyond_all_reason_reinforcement_learning.architecture.beyond_all_reason_critic import BeyondAllReasonCritic
+
+    module, space = small_module()
+    state = module.get_state()
+    configuration = {**module.model_config, "centralized_critic": False}
+    torch.manual_seed(1)
+    policy = BeyondAllReasonModule(
+        observation_space=space, action_space=module.action_space, model_config=configuration
+    ).cpu()
+    critic = BeyondAllReasonCritic(
+        observation_space=space, action_space=gym.spaces.Discrete(1), model_config=module.model_config
+    ).cpu()
+    batch = {Columns.OBS: batch_of(space, 4)}
+    with torch.no_grad():
+        assert not torch.allclose(critic.compute_values(batch), module.compute_values(batch))
+        policy.set_state(state)
+        critic.set_state(state)
+        assert torch.equal(critic.compute_values(batch), module.compute_values(batch))
+        assert torch.equal(critic.forward_train(batch)[Columns.VF_PREDS], module.compute_values(batch))
+        assert torch.equal(
+            policy.forward_inference(batch)[Columns.ACTION_DIST_INPUTS],
+            module.forward_inference(batch)[Columns.ACTION_DIST_INPUTS],
+        )
+    # The two halves of the module, no weight twice.
+    names = set(policy.state_dict()), set(critic.state_dict())
+    assert names[0] | names[1] == set(state) and not names[0] & names[1]
+    with pytest.raises(ValueError, match="no critic"):
+        policy.compute_values(batch)
+    with pytest.raises(ValueError, match="no critic"):
+        critic.set_state(policy.get_state())
