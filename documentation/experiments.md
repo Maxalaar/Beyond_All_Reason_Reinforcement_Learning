@@ -416,6 +416,21 @@ Update 182 (checkpoint_000090) against the two baselines, on the scenario's 8 mi
 AttackNearest(move_commander=False) **57 % victories, 17 % defeats, 26 % draws** (version_1's update 340: 42, 14, 44); the policy
 from before the factories **64 %, 10 %, 26 %** (50, 16, 34).
 
+### factories, version_7 (marrvin, since 2026-12-30)
+
+version_6 from its update 182, with starting armies in half of the games (decided with the user, 2026-12-29); nothing
+else changes. In these games, each side has 0 to 50 units more at the start, drawn for each side apart, of the types its
+factories build: 22 % of all the games start with 20 units at least and twice the enemy's. The league still plays half of
+the games, drawn apart: a quarter of the games of each kind.
+
+Why: version_6 gets the better of its opponent but is slow to finish. On 16 games against its start (normal starts), the
+median time from the first domination (20 units at least and twice the enemy's) to the end was 7.5 minutes, 3.4 when every
+unit was then made to attack the enemy's commander. Attacks together are rare, so neither the units nor the critic learn
+from them: during such an attack, the critic expected 0.47 for a real result of 0.79.
+
+To judge it, on normal starts only (the evaluations and play_games.py leave the armies out): that same time, clearly under
+7.5 minutes. If nothing moved after about a hundred updates, stop and give the team a common objective ("general") instead.
+
 ## Earlier experiments
 
 - **pawn_curriculum** (stages numbered from 1): 1v1 and 5v5 against Passive reach 90 % victories in ~30 min. 5v5

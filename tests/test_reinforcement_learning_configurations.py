@@ -56,7 +56,20 @@ def test_the_monitoring_curves_read_a_result():
     exec(MONITORING_CURVES.read_text(), namespace)
     curves = namespace["curves"]
     result = {"env_runners": {"victory_rate": 0.5, "defeat_rate": 0.4}}
-    assert {name: function(result) for name, function in curves.items()} == pytest.approx(
+    values = {name: function(result) for name, function in curves.items()}
+    assert {name: value for name, value in values.items() if value is not None} == pytest.approx(
         {"environment/victory_rate": 0.5, "environment/defeat_rate": 0.4, "environment/draw_rate": 0.1}
     )
     assert curves["environment/draw_rate"]({}) is None
+    started = {"env_runners": {"game_minutes_normal_start": 12.0, "draw_rate_twice_the_army": 0.25}}
+    assert curves["environment/game_minutes_normal_start"](started) == 12.0
+    assert curves["environment/draw_rate_twice_the_army"](started) == 0.25
+
+
+def test_the_factories_train_with_starting_armies_and_are_evaluated_without():
+    configuration = get_configuration_class(str(CONFIGURATIONS / "factories.py"))
+    armies = configuration.environment_configuration["configuration"].game.scenario.starting_armies
+    assert (armies.share_of_games, armies.maximum_units) == (0.5, 50)
+    reinforcement_learning = configuration.reinforcement_learning_configuration
+    assert reinforcement_learning.league.self_play_share == 0.5
+    assert reinforcement_learning.evaluation_reset_options == {"starting_armies": False}

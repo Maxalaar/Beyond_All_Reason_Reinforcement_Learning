@@ -16,6 +16,11 @@ Many more games per update since version_5 (the user's ideas, 2026-12-25): versi
 A policy for the commander since version_6 (the user's idea, 2026-12-27): in version_5, it went and fought the enemy's
 commander as any unit would. Both policies start as copies of version_5's, with one critic for the whole team.
 
+Starting armies in half of the games since version_7 (decided with the user, 2026-12-29): version_6 got the better of its
+opponent but was slow to finish (7.5 minutes from twice the enemy's units to the end, 3.4 when all were made to attack);
+attacks together are rare, so neither the units nor the critic learn from them. With 0 to 50 units a side drawn apart,
+2 games in 10 start with 20 units at least and twice the enemy's. The other half starts as before, the evaluations too.
+
 The reward is the victory or the defeat only, the same for the whole team (the user's choice).
 
 Usage (from this repository root):
@@ -34,6 +39,7 @@ from beyond_all_reason_environment import (
     ObservationConfiguration,
     ReinforcementLearningEnvironmentConfiguration,
     RewardWeights,
+    StartingArmies,
 )
 from beyond_all_reason_environment.scenarios import combined_arms_commander_factories
 from maxalaar_reinforcement_learning.configuration.experimentation_configuration import ExperimentationConfiguration
@@ -56,7 +62,12 @@ environment_configuration = ReinforcementLearningEnvironmentConfiguration(
     # the scenario's 8 minutes
     # (play_games.py --scenario combined_arms_commander_factories).
     game=GameConfiguration(
-        scenario=replace(combined_arms_commander_factories, maximum_game_minutes=(20.0, 30.0)),
+        # The starting armies are drawn apart from the league: half of its games have them too.
+        scenario=replace(
+            combined_arms_commander_factories,
+            maximum_game_minutes=(20.0, 30.0),
+            starting_armies=StartingArmies(share_of_games=0.5, maximum_units=50),
+        ),
         controllers=[Agent(), Agent()],
     ),
     # At most 50 allies and 50 enemies, the nearest (the user's choice, 2026-12-22), so that the observation stays small:
@@ -166,18 +177,18 @@ configuration.league = LeagueConfiguration(
     number_checkpoints_to_keep=20,
 )
 
-# ── Start: version_5 at its last update (170): both policies are copies of its policy, the critic is its critic ──
+# ── Start: version_6 at its last update (182): its two policies and its critic ──
 # Relative to this repository root, where the training scripts run; train.py's --initialization_checkpoint_path
 # replaces it.
 configuration.initialization_checkpoint_path = Path(
-    "experiments/marrvin/factories/base/version_5/training/"
+    "experiments/marrvin/factories/base/version_6/training/"
     "GroupCriticPPO_beyond_all_reason_reinforcement_learning.ray_multi_agent_environment."
-    "RayMultiAgentEnvironment_a2cbb_00000_0_2026-12-25_12-02-12/"
-    "checkpoint_000084"
+    "RayMultiAgentEnvironment_c69da_00000_0_2026-12-27_11-25-02/"
+    "checkpoint_000090"
 )
 
-# The critic alone learns first (the user's idea, 2026-12-24): the start's critic does not know the new
-# gamma.
+# The critic alone learns first (the user's idea, 2026-12-24): the start's critic does not know the
+# starting armies.
 configuration.number_critic_only_iterations = 4
 
 # ── Environment ───────────────────────────────────────────────────────────────
@@ -238,6 +249,8 @@ configuration.number_gpus_per_learner = 1
 configuration.evaluation_function = play_against_initial_policy
 configuration.evaluation_interval = 20
 configuration.evaluation_duration = 200
+# On the normal start, whatever the training draws: comparable from a version to the next.
+configuration.evaluation_reset_options = {"starting_armies": False}
 
 # ── No stopping criterion: stopped by hand ───────────────────────────────────
 # VictoryCallback still reports the rates (seen from one side) and the draws.

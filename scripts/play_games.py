@@ -16,6 +16,8 @@ A scripted controller takes its options: 'AttackNearest(move_commander=False)' l
 
 The observation and actions must be those the checkpoints were trained on (the shapes are checked). --scenario puts
 another scenario of the catalogue (beyond_all_reason_environment.scenarios) in the configuration, with as many teams.
+The games start without the armies that a training's scenario draws at the start of some (StartingArmies), so that the
+results compare from a training to the next; --starting_armies keeps them.
 To watch the games in the game window: --game_speed 4 (a multiple of real time); --environment_configuration adds
 entries for the window, as JSON (see RayMultiAgentEnvironment): '{"interface": "cinematic", "video": true}' records each game
 into videos/<experimentation name>_<date and time>.mp4, at real time.
@@ -85,6 +87,7 @@ def main() -> None:
     parser.add_argument("--teams", nargs="+", required=True, help="Who plays each team, in the scenario's order")
     parser.add_argument("--swap_sides", action="store_true", help="Half of the games with the teams in reverse order")
     parser.add_argument("--scenario", help="A scenario of beyond_all_reason_environment.scenarios, instead of the one")
+    parser.add_argument("--starting_armies", action="store_true", help="Keeps the scenario's armies drawn at the start")
     parser.add_argument("--episodes", type=int, default=100, help="In all, whatever --swap_sides")
     parser.add_argument("--environment_runners", type=int, default=2, help="Engines playing at the same time")
     parser.add_argument("--game_speed", type=float, help="Shows the games in the game window, at this speed")
@@ -99,6 +102,8 @@ def main() -> None:
     experimentation_configuration = get_configuration_class(arguments.experimentation_configuration_file)
     configuration = experimentation_configuration.environment_configuration["configuration"]
     scenario = configuration.game.scenario if arguments.scenario is None else getattr(scenarios, arguments.scenario)
+    if not arguments.starting_armies:
+        scenario = dataclasses.replace(scenario, starting_armies=None)
     teams = [team_controller(team) for team in arguments.teams]
     counted = next((index for index, team in enumerate(teams) if isinstance(team, Checkpoint)), None)
     if counted is None:

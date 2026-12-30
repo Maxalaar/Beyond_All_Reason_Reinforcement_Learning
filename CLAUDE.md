@@ -97,6 +97,10 @@ Created on 2026-10-22 from code that was in Maxalaar_Reinforcement_Learning and 
   commander and the units. The three are saved, resumed and put in the league together; a checkpoint of one policy starts
   all three (copies) and still plays every unit in play_games.py. RayMultiAgentEnvironment.possible_agents holds one
   unit to be built per team with factories (RLlib reads each policy's spaces from the possible agents).
+- Starting armies (decided with the user, 2026-12-29; factories version_7): half of the training's games start with 0 to
+  50 units more per side (the environment's StartingArmies), drawn apart from the league, to learn to finish a won game.
+  The evaluations leave them out (evaluation_reset_options; play_games.py without --starting_armies): results compare
+  from a version to the next.
 - APPO (2026-12-03): BeyondAllReasonModule has a target network (_target_actor, a copy of the actor made by the learner
   only, out of the weights sent to the env runners; the parameters keep their names). The critic per alliance is one
   pipeline for PPO and APPO (decided with the user, 2026-12-03): the same environment options, critic table

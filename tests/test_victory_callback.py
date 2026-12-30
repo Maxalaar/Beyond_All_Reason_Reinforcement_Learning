@@ -104,3 +104,32 @@ def test_a_side_that_lost_its_commander_lost_with_units_left():
     final_information = {"episode_frame": 64, "allies_alive": 1, "enemies_alive": 2}
     episode.agent_episodes["b"].infos[-1] = {**final_information, "allies_defeated": False, "enemies_defeated": True}
     assert rates(VictoryCallback(), [episode]) == (1.0, 0.0)
+
+
+def test_the_games_are_also_told_apart_by_their_start():
+    callback = VictoryCallback()
+    logger = MetricsLogger()
+    # (armies of the reset, last counts): a normal start, balanced armies, then the larger one wins, loses, draws.
+    for armies, counts in [(None, (1, 0)), ((20, 15), (1, 1)), ((40, 5), (1, 0)), ((5, 40), (1, 0)), ((40, 5), (1, 1))]:
+        episode = two_agent_episode(*counts)
+        if armies is not None:
+            callback._armies[episode.id_] = armies
+        else:
+            callback._opponents[episode.id_] = 2
+        callback.on_episode_end(episode=episode, metrics_logger=logger, env_index=0)
+    assert logger.peek("draw_rate_normal_start") == 0.0
+    assert logger.peek("draw_rate_starting_armies") == 2 / 4
+    assert logger.peek("draw_rate_twice_the_army") == pytest.approx(1 / 3)
+    assert logger.peek("victory_rate_twice_the_army") == pytest.approx(1 / 3)
+    assert logger.peek("game_minutes_twice_the_army") == pytest.approx(64 / 30 / 60)
+    # Not one curve per number of enemies drawn.
+    assert set(callback._victories_against) == {2}
+    assert not callback._armies
+
+
+def test_the_starting_armies_are_read_at_the_start_of_the_episode():
+    callback = VictoryCallback()
+    episode = MultiAgentEpisode()
+    episode.add_env_reset(observations={"a": 0}, infos={"a": {**information(0, 2, 2), "starting_armies": (3, 1)}})
+    callback.on_episode_start(episode=episode)
+    assert callback._armies == {episode.id_: (3, 1)} and not callback._opponents
